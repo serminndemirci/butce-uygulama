@@ -269,7 +269,7 @@ nav svg{width:22px;height:22px}
 .fab{bottom:calc(92px + env(safe-area-inset-bottom));box-shadow:0 10px 24px rgba(43,36,64,.25)}
 .fab.inc{background:linear-gradient(135deg,#1F8A5F,#2FA676)}
 .fab.exp{background:linear-gradient(135deg,#D2452F,#E8684B)}
-.fab.loan{background:linear-gradient(135deg,var(--hero1),var(--hero2))}
+.fab.loan,.fab.inv{background:linear-gradient(135deg,var(--hero1),var(--hero2))}
 #shell{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
 
 /* alt pencere */
@@ -314,6 +314,24 @@ nav svg{width:22px;height:22px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{height:36px;padding:0 14px;border-radius:18px;background:var(--card);border:1px solid var(--line);font-size:14px;font-weight:600;color:var(--ink)}
 .chip.on{background:#FCEBD7;border-color:#F0C796;color:#9A5A1C}
+.ccards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 16px 0}
+.ccard{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:14px;text-align:left;background:var(--card);border-radius:18px;box-shadow:var(--sh1);min-width:0}
+.ccard .ci{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;margin-bottom:6px}
+.ccard .ci i{display:block;width:12px;height:12px;border-radius:50%;background:#fff}
+.ccard span{font-size:13px;color:var(--mute);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ccard b{font-size:18px;font-weight:800}
+.ccard b.z{color:var(--mute);font-weight:700}
+.listh{font-size:15px;font-weight:800;margin:20px 16px 0}
+.listh::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--gold);margin-right:8px;vertical-align:2px}
+/* yatırım */
+.invrow{display:grid;grid-template-columns:12px 1fr auto;gap:4px 10px;align-items:center;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--line)}
+.invrow:last-child{border-bottom:0}
+.invrow .r{text-align:right}
+.invrow small{display:block;font-size:12px;color:var(--mute)}
+.invrow .up{color:var(--inc)}.invrow .dn{color:var(--exp)}
+.invbox{background:var(--card);border-radius:18px;box-shadow:var(--sh1);padding:4px 16px}
+.trio .cell b.up{color:var(--inc)}.trio .cell b.dn{color:var(--exp)}
+nav button{font-size:10.5px}
 </style>
 </head>
 <body>
@@ -385,6 +403,7 @@ function clean(d){
   s.colors=col;
   s.loans=(Array.isArray(s.loans)?s.loans:[]).map(cleanLoan).filter(Boolean);
   s.recs=(Array.isArray(s.recs)?s.recs:DEF_RECS()).map(cleanRec).filter(Boolean);
+  s.inv=(Array.isArray(s.inv)?s.inv:[]).map(v=>v&&v.id?{id:String(v.id).slice(0,40),v:Math.max(0,Math.round(Number(v.v)*100)/100||0),updated:Number(v.updated)||0,deleted:!!v.deleted}:null).filter(Boolean);
   return{v:1,settingsUpdated:Number(d.settingsUpdated)||0,settings:s,tx:(Array.isArray(d.tx)?d.tx:[]).map(cleanTx).filter(Boolean)};
 }
 let persistent=true;
@@ -403,7 +422,7 @@ const txs=(type,y,m)=>live().filter(t=>t.type===type&&inM(t,y,m));
 const txsY=(type,y)=>live().filter(t=>t.type===type&&inY(t,y));
 const sum=a=>a.reduce((s,t)=>s+t.amount,0);
 const byWho=a=>{const w={p1:0,p2:0,sh:0};a.forEach(t=>w[t.who]+=t.amount);return w};
-const allExp=()=>{const l=S.settings.expCats.slice();live().forEach(t=>{if(t.type==='exp'&&!l.includes(t.cat))l.push(t.cat)});return l};
+const allExp=()=>{const l=S.settings.expCats.slice();if(!l.includes('Yatırım'))l.push('Yatırım');live().forEach(t=>{if(t.type==='exp'&&!l.includes(t.cat))l.push(t.cat)});return l};
 const allInc=()=>{const l=S.settings.incSources.slice();live().forEach(t=>{if(t.type==='inc'&&!l.includes(t.cat))l.push(t.cat)});return l};
 const touchSettings=()=>{S.settingsUpdated=Date.now();save();schedSync()};
 function colorFor(kind,name){
@@ -455,7 +474,7 @@ function viewMoney(type){
   const {y,m}=ym,isInc=type==='inc',arr=txs(type,y,m),T=sum(arr);
   let h=`<div class="total ${type}"><p class="cap">Toplam ${isInc?'gelir':'gider'}</p><p class="big">${TL(T,0)}</p></div>`;
   h+=`<div class="seg2"><button class="${sub[type]==='list'?'on':''}" data-a="sub" data-v="list">Liste</button><button class="${sub[type]==='chart'?'on':''}" data-a="sub" data-v="chart">Karşılaştırma</button></div>`;
-  return h+(type==='exp'&&sub.exp==='list'?evCard():'')+(sub[type]==='list'?listMoney(type,arr,T):chartMoney(type,arr,T));
+  return h+(type==='exp'&&sub.exp==='list'?evCard()+catCards(arr):'')+(sub[type]==='list'?listMoney(type,arr,T):chartMoney(type,arr,T));
 }
 function listMoney(type,arr,T){
   const isInc=type==='inc',kind=isInc?'i':'e';
@@ -789,6 +808,63 @@ function evSave(){
   touchSettings();sheet={kind:'ev'};drawSheet();render(true);toast('Kaydedildi');
 }
 
+
+/* ---------- kategori kartları ---------- */
+const PIN_CATS=['Market / Gıda','Ulaşım / Akaryakıt','Yatırım'];
+function catCards(arr){
+  const tot={},cnt={};arr.forEach(t=>{tot[t.cat]=(tot[t.cat]||0)+t.amount;cnt[t.cat]=(cnt[t.cat]||0)+1});
+  const pins=PIN_CATS.filter(c=>c==='Yatırım'||S.settings.expCats.includes(c)||tot[c]);
+  const list=Object.keys(tot).sort((a,b)=>tot[b]-tot[a]);
+  pins.forEach(c=>{if(!list.includes(c))list.push(c)});
+  if(!list.length)return '';
+  return `<div class="ccards">${list.map(c=>`<button class="ccard" data-a="catopen" data-c="${esc(c)}"><span class="ci" style="background:${colorFor('e',c)}"><i></i></span><span>${esc(c)}</span><b class="${tot[c]?'':'z'}">${TL(tot[c]||0,0)}</b><span>${cnt[c]?cnt[c]+' kayıt':'Bu ay kayıt yok'}</span></button>`).join('')}</div><p class="listh">Tüm kayıtlar</p>`;
+}
+function catSheet(c){
+  const {y,m}=ym,arr=txs('exp',y,m).filter(t=>t.cat===c).sort((a,b)=>b.date.localeCompare(a.date)||b.updated-a.updated),T=sum(arr);
+  const rows=arr.map(t=>{const [yy,mm,dd]=t.date.split('-').map(Number);
+    return `<button class="row" data-a="edit" data-id="${esc(t.id)}"><span class="ic" style="background:${colorFor('e',t.cat)}"><i></i></span>
+      <span><b>${esc(t.note||t.cat)}</b><small><i class="dot" style="background:${WC[t.who]};width:8px;height:8px"></i><span class="t">${new Date(yy,mm-1,dd).toLocaleDateString('tr-TR',{day:'numeric',month:'long'})} · ${esc(who(t.who))}</span></small></span>
+      <span class="am"><b>${TL(t.amount)}</b><small>${esc(t.pay||'')}</small></span></button>`}).join('');
+  return `<h3>${esc(c)}</h3><p class="note" style="margin:0">${MONTHS[m-1]} ${y} · ${arr.length} kayıt · toplam ${TL(T)}</p>
+    ${arr.length?`<div class="rows">${rows}</div>`:'<p class="muted" style="margin-top:14px">Bu ay bu kategoride kayıt yok.</p>'}
+    <div class="acts"><button class="btn ghost" data-a="closeSheet">Kapat</button><button class="btn" data-a="catadd" data-c="${esc(c)}">+ Ekle</button></div>`;
+}
+
+
+/* ---------- yatırım ---------- */
+const INV_CAT='Yatırım';
+const INV_TYPES=['Altın','Döviz','Hisse','Fon','Kripto','BES','Mevduat','Diğer'];
+const INV_COL={Altın:'#E2A52A',Döviz:'#1F8A5F',Hisse:'#2F6FED',Fon:'#9B51E0',Kripto:'#F2945A',BES:'#00A6A6',Mevduat:'#3D5A80',Diğer:'#8D6E63'};
+function invType(note){const w=wds(note)[0]||'';return INV_TYPES.find(k=>wds(k)[0]===w)||'Diğer'}
+const invTx=()=>live().filter(t=>t.type==='exp'&&t.cat===INV_CAT);
+const invVal=k=>S.settings.inv.find(v=>v.id===k&&!v.deleted);
+function viewInv(){
+  const all=invTx(),T=sum(all),cy=now.getFullYear(),cm=now.getMonth()+1,thisM=sum(all.filter(t=>inM(t,cy,cm)));
+  const by={};all.forEach(t=>{const k=invType(t.note);by[k]=(by[k]||0)+t.amount});
+  const types=Object.keys(by).sort((a,b)=>by[b]-by[a]);
+  let cur=0;types.forEach(k=>{const v=invVal(k);cur+=v?v.v:by[k]});
+  const pl=cur-T,anyVal=types.some(k=>invVal(k));
+  let h=`<div class="trio"><div class="diff"><small>Toplam yatırım</small><b>${TL(T,0)}</b></div>
+    <div class="two"><div class="cell"><small>Güncel değer</small><b>${anyVal?TL(cur,0):'–'}</b></div><div class="cell"><small>${anyVal?'Kâr / zarar':'Bu ay yatırılan'}</small><b class="${anyVal?(pl>=0?'up':'dn'):''}">${anyVal?(pl>0?'+':'')+TL(pl,0)+(T?' ('+(pl>=0?'+':'')+pct(pl/T)+')':''):TL(thisM,0)}</b></div></div></div>`;
+  if(!all.length)return h+`<div class="empty">Henüz yatırım kaydı yok.<br>Yatırım ekle düğmesiyle altın, döviz, hisse gibi yatırımlarını gir. Kayıtlar Gider'de "Yatırım" kategorisinde de görünür.</div>`;
+  h+=`<section><h2>Türlere göre</h2>${donut(types.map(k=>({v:by[k],c:INV_COL[k]})),'Toplam',TL(T,0))}<div class="invbox">${types.map(k=>{const v=invVal(k),d=v?v.v-by[k]:0;
+    return `<button class="invrow" data-a="invval" data-k="${k}"><i class="dot" style="background:${INV_COL[k]}"></i><span><b>${k}</b><small>Yatırılan ${TL(by[k],0)} · ${pct(by[k]/T)}</small></span>
+      <span class="r"><b>${v?TL(v.v,0):'Değer gir'}</b><small class="${v?(d>=0?'up':'dn'):''}">${v?(d>0?'+':'')+TL(d,0):'güncel değer'}</small></span></button>`}).join('')}</div>
+    <p class="note">Güncel değeri girmek ya da güncellemek için türe dokun. Girmediğin türlerde yatırılan tutar esas alınır.</p></section>`;
+  const recent=all.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.updated-a.updated).slice(0,30);
+  h+=`<section><h2>Son yatırımlar</h2><div class="rows" style="margin:0">${recent.map(t=>{const [yy,mm,dd]=t.date.split('-').map(Number),k=invType(t.note);
+    return `<button class="row" data-a="edit" data-id="${esc(t.id)}"><span class="ic" style="background:${INV_COL[k]}"><i></i></span>
+      <span><b>${esc(t.note||k)}</b><small><span class="t">${new Date(yy,mm-1,dd).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'})} · ${esc(who(t.who))}</span></small></span>
+      <span class="am"><b>${TL(t.amount)}</b><small>${k}</small></span></button>`}).join('')}</div></section>`;
+  return h;
+}
+function invValSheet(s){
+  const v=invVal(s.k);
+  return `<h3>${esc(s.k)}: güncel değer</h3><p class="note" style="margin:0">Elindeki ${esc(s.k.toLocaleLowerCase('tr-TR'))} yatırımının bugünkü toplam değerini gir. Boş bırakıp kaydedersen silinir.</p>
+    <label class="amt-l"><span>Tutar (₺)</span><em>₺</em><input id="f-amt" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(s.amount)}"></label>
+    <div class="acts"><button class="btn ghost" data-a="closeSheet">Vazgeç</button><button class="btn" data-a="invvalsave">Kaydet</button></div>`;
+}
+
 /* ---------- oyun: 2048 ---------- */
 const GC={2:['#F3EADF','#5B5048'],4:['#EEDDC6','#5B5048'],8:['#F6B26B'],16:['#F2945A'],32:['#EE7650'],64:['#E2553A'],128:['#EFCB5E'],256:['#ECBF4A'],512:['#E8B238'],1024:['#E2A52A'],2048:['#D9961B']};
 let G=null;
@@ -883,19 +959,20 @@ const ICONS={
   exp:'<path d="M12 5v14M5 12l7 7 7-7"/>',
   sum:'<circle cx="12" cy="12" r="9"/><path d="M12 3v9h9"/>',
   game:'<rect x="2.5" y="7" width="19" height="11" rx="5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".6"/><circle cx="17.5" cy="13.8" r=".6"/>',
+  inv:'<path d="M4 19h16"/><path d="M5 15l4.5-4.5 3.5 3L19 7"/><path d="M15 7h4v4"/>',
   loan:'<path d="M3 9.5L12 4l9 5.5M5 10v7M9.7 10v7M14.3 10v7M19 10v7M3 20h18"/>',
   set:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'};
-const TABS=[['inc','Gelir'],['exp','Gider'],['loan','Krediler'],['sum','Özet'],['game','Oyun'],['set','Ayarlar']];
-const TITLES={inc:'Gelir',exp:'Gider',loan:'Krediler',sum:'Özet',game:'2048',set:'Ayarlar'};
+const TABS=[['inc','Gelir'],['exp','Gider'],['loan','Krediler'],['inv','Yatırım'],['sum','Özet'],['game','Oyun'],['set','Ayarlar']];
+const TITLES={inc:'Gelir',exp:'Gider',loan:'Krediler',inv:'Yatırım',sum:'Özet',game:'2048',set:'Ayarlar'};
 function render(keep){
   const yearMode=view==='sum'&&sub.sum==='year';
-  const nav=view==='set'||view==='loan'||view==='game'?'':`<div class="mnav"><button data-a="prev" aria-label="Önceki">‹</button><span>${yearMode?ym.y:MONTHS[ym.m-1]+' '+ym.y}</span><button data-a="next" aria-label="Sonraki">›</button></div>`;
+  const nav=view==='set'||view==='loan'||view==='game'||view==='inv'?'':`<div class="mnav"><button data-a="prev" aria-label="Önceki">‹</button><span>${yearMode?ym.y:MONTHS[ym.m-1]+' '+ym.y}</span><button data-a="next" aria-label="Sonraki">›</button></div>`;
   $('#top').innerHTML=`<h1>${TITLES[view]}</h1>${nav}`;
-  $('#main').innerHTML=view==='set'?viewSet():view==='sum'?viewSum():view==='loan'?viewLoan():view==='game'?viewGame():viewMoney(view);
+  $('#main').innerHTML=view==='set'?viewSet():view==='sum'?viewSum():view==='loan'?viewLoan():view==='game'?viewGame():view==='inv'?viewInv():viewMoney(view);
   $('#nav').innerHTML=TABS.map(([k,l])=>`<button class="${view===k?'on':''}" data-a="tab" data-v="${k}" ${view===k?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>${l}</button>`).join('');
-  const fab=$('#fab'),showFab=view==='inc'||view==='exp'||view==='loan';
+  const fab=$('#fab'),showFab=view==='inc'||view==='exp'||view==='loan'||view==='inv';
   fab.style.display=showFab?'flex':'none';
-  if(showFab){fab.className='fab '+view;fab.innerHTML=`<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>${view==='inc'?'Gelir ekle':view==='loan'?'Kredi ekle':'Gider ekle'}`}
+  if(showFab){fab.className='fab '+view;fab.innerHTML=`<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>${view==='inc'?'Gelir ekle':view==='loan'?'Kredi ekle':view==='inv'?'Yatırım ekle':'Gider ekle'}`}
   if(!keep)window.scrollTo(0,0);
 }
 let tt;
@@ -930,6 +1007,11 @@ function drawSheet(){
       <div class="acts"><button class="btn" data-a="obdone">Başla</button></div></div>`;
     return;
   }
+  if(s.kind==='invval'){L.innerHTML=`<div class="backdrop" data-a="closeSheet"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Güncel değer"><div class="grab"></div>${invValSheet(s)}</div>`;return}
+  if(s.kind==='cat'){
+    L.innerHTML=`<div class="backdrop" data-a="closeSheet"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(s.cat)}"><div class="grab"></div>${catSheet(s.cat)}</div>`;
+    return;
+  }
   if(s.kind==='ev'||s.kind==='evitem'||s.kind==='evamt'){
     const old=L.querySelector('.sheet'),st=old?old.scrollTop:0,key=s.kind+(s.id||''),same=old&&old.dataset.k===key;
     if(s.kind!=='ev'&&!recById(s.id||'')&&s.kind==='evamt'){sheet={kind:'ev'};drawSheet();return}
@@ -948,12 +1030,13 @@ function drawSheet(){
   }
   const exp=s.type==='exp',cats=withCur(exp?allExp():allInc(),s.cat),pays=withCur(S.settings.pays,s.pay);
   L.innerHTML=`<div class="backdrop" data-a="closeSheet"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${s.id?'Kaydı düzenle':'Yeni kayıt'}"><div class="grab"></div>
-    <h3>${s.id?(exp?'Gideri düzenle':'Geliri düzenle'):(exp?'Gider ekle':'Gelir ekle')}</h3>
+    <h3>${s.id?(exp?(s.cat===INV_CAT?'Yatırımı düzenle':'Gideri düzenle'):'Geliri düzenle'):(exp?(s.cat===INV_CAT?'Yatırım ekle':'Gider ekle'):'Gelir ekle')}</h3>
     <label class="amt-l"><span>Tutar (₺)</span><em>₺</em><input id="f-amt" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(s.amount)}"></label>
     <div class="field"><span>Kim</span><div class="seg">${['p1','p2','sh'].map(k=>`<button class="w-${k} ${s.who===k?'on':''}" data-a="swho" data-v="${k}">${esc(who(k))}</button>`).join('')}</div></div>
     <label class="field"><span>${exp?'Kategori':'Kaynak'}</span><select id="f-cat">${cats.map(c=>`<option ${c===s.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
     <label class="field"><span>Tarih</span><input type="date" id="f-date" value="${esc(s.date)}"></label>
-    ${exp&&recs().length?`<div class="field"><span>Ev ödemesi mi?</span><div class="chips">${recs().map(r=>`<button class="chip ${recMatch(r,{type:'exp',id:'',note:s.note,cat:s.cat})?'on':''}" data-a="txrec" data-id="${esc(r.id)}">${esc(r.name)}</button>`).join('')}</div></div>`:''}
+    ${exp&&s.cat===INV_CAT?`<div class="field"><span>Yatırım türü</span><div class="chips">${INV_TYPES.map(k=>`<button class="chip ${invType(s.note)===k&&wds(s.note)[0]===wds(k)[0]?'on':''}" data-a="txinv" data-v="${k}">${k}</button>`).join('')}</div></div>`:''}
+    ${exp&&s.cat!==INV_CAT&&recs().length?`<div class="field"><span>Ev ödemesi mi?</span><div class="chips">${recs().map(r=>`<button class="chip ${recMatch(r,{type:'exp',id:'',note:s.note,cat:s.cat})?'on':''}" data-a="txrec" data-id="${esc(r.id)}">${esc(r.name)}</button>`).join('')}</div></div>`:''}
     <label class="field"><span>Açıklama</span><input type="text" id="f-note" maxlength="80" placeholder="İsteğe bağlı" value="${esc(s.note)}"></label>
     ${exp?`<label class="field"><span>Ödeme yöntemi</span><select id="f-pay">${pays.map(c=>`<option ${c===s.pay?'selected':''}>${esc(c)}</option>`).join('')}</select></label>`:''}
     <div class="acts">${s.id?'<button class="btn ghost danger" data-a="delTx">Sil</button>':''}<button class="btn" data-a="saveTx">Kaydet</button></div></div>`;
@@ -1013,7 +1096,7 @@ function mergeCore(obj){
     if(inc.settingsUpdated>S.settingsUpdated){S.settings.p1=inc.settings.p1;S.settings.p2=inc.settings.p2;S.settingsUpdated=inc.settingsUpdated}
     ['expCats','incSources','pays'].forEach(k=>inc.settings[k].forEach(n=>{if(!S.settings[k].includes(n))S.settings[k].push(n)}));
     Object.keys(inc.settings.colors).forEach(k=>{if(!S.settings.colors[k])S.settings.colors[k]=inc.settings.colors[k]});
-    ['loans','recs'].forEach(key=>{
+    ['loans','recs','inv'].forEach(key=>{
       if(!Array.isArray(obj.settings[key]))return;
       const mine=S.settings[key],theirs=inc.settings[key];
       const lm=new Map(mine.map(l=>[l.id,l])),im=new Map(theirs.map(l=>[l.id,l]));
@@ -1070,9 +1153,16 @@ const act={
   sub(el){const v=view;sub[v]=el.dataset.v;render(true)},
   prev(){if(view==='sum'&&sub.sum==='year')ym.y--;else{ym.m--;if(ym.m<1){ym.m=12;ym.y--}}pick={inc:null,exp:null,sum:null};render(true)},
   next(){if(view==='sum'&&sub.sum==='year')ym.y++;else{ym.m++;if(ym.m>12){ym.m=1;ym.y++}}pick={inc:null,exp:null,sum:null};render(true)},
-  add(){if(view==='loan')openLoan(null);else openSheet(view==='inc'?'inc':'exp',null)},
+  add(){if(view==='loan')openLoan(null);else if(view==='inv'){openSheet('exp',null);sheet.cat=INV_CAT;sheet.note='Altın';drawSheet()}else openSheet(view==='inc'?'inc':'exp',null)},
+  txinv(el){const k=el.dataset.v,rest=String(sheet.note||'').split(' · ').slice(1).join(' · ');sheet.note=k+(rest?' · '+rest:'');drawSheet()},
+  invval(el){const v=invVal(el.dataset.k);sheet={kind:'invval',k:el.dataset.k,amount:v?String(v.v).replace('.',','):''};drawSheet();setTimeout(()=>{const a=$('#f-amt');a&&a.focus()},60)},
+  invvalsave(){const k=sheet.k,raw=String(sheet.amount).trim(),a=raw?parseAmt(raw):0;if(raw&&!(a>0)){toast('Geçerli bir tutar gir.');return}
+    const ex=S.settings.inv.find(v=>v.id===k),ts=Date.now();if(ex)Object.assign(ex,{v:a,updated:ts,deleted:!raw});else if(raw)S.settings.inv.push({id:k,v:a,updated:ts,deleted:false});
+    touchSettings();sheet=null;drawSheet();render(true);toast(raw?'Güncel değer kaydedildi':'Güncel değer silindi')},
   gnew(){if(G&&G.s>0&&!G.over&&!confirm('Yeni oyun başlasın mı? Bu oyundaki puanın kaybolur.'))return;gNew();drawGame()},
   gkeep(){G.keep=true;gSave();drawGame()},
+  catopen(el){sheet={kind:'cat',cat:el.dataset.c};drawSheet()},
+  catadd(el){const c=el.dataset.c;openSheet('exp',null);sheet.cat=c;drawSheet();setTimeout(()=>{const a=$('#f-amt');a&&a.focus()},60)},
   evopen(){sheet={kind:'ev'};drawSheet()},
   evpay(el){evToggle(el.dataset.id)},
   evedit(el){const r=recById(el.dataset.id);if(!r)return;sheet={kind:'evitem',id:r.id,name:r.name,cat:r.cat,amt:r.amt?String(r.amt).replace('.',','):'',day:r.day?String(r.day):'',who:r.who,pay:r.pay||S.settings.pays[0]};drawSheet()},
@@ -1141,7 +1231,7 @@ const act={
 };
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;const f=act[el.dataset.a];if(f){e.preventDefault();f(el)}});
 document.addEventListener('input',e=>{
-  if(sheet&&sheet.kind==='evamt'&&e.target.id==='f-amt')sheet.amount=e.target.value;
+  if(sheet&&(sheet.kind==='evamt'||sheet.kind==='invval')&&e.target.id==='f-amt')sheet.amount=e.target.value;
   if(sheet&&sheet.kind==='tx'){const id=e.target.id;
     if(id==='f-amt')sheet.amount=e.target.value;else if(id==='f-note')sheet.note=e.target.value;else if(id==='f-date')sheet.date=e.target.value}
   if(sheet&&sheet.kind==='loan'&&/^ln-/.test(e.target.id)){
@@ -1153,7 +1243,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const id=e.target.id;
-  if(sheet&&sheet.kind==='tx'){if(id==='f-cat')sheet.cat=e.target.value;if(id==='f-pay')sheet.pay=e.target.value;if(id==='f-date')sheet.date=e.target.value}
+  if(sheet&&sheet.kind==='tx'){if(id==='f-cat'){const was=sheet.cat===INV_CAT;sheet.cat=e.target.value;if(was!==(sheet.cat===INV_CAT))drawSheet()}if(id==='f-pay')sheet.pay=e.target.value;if(id==='f-date')sheet.date=e.target.value}
   if(id==='s-p1'||id==='s-p2'){S.settings[id==='s-p1'?'p1':'p2']=e.target.value.trim().slice(0,30)||(id==='s-p1'?'Canberk':'Sermin');touchSettings();render(true)}
   if(e.target.type==='color'&&e.target.dataset.k){const k=e.target.dataset.k,n=S.settings[k][+e.target.dataset.i],kd=kindOf(k);if(kd&&/^#[0-9a-f]{6}$/i.test(e.target.value)){S.settings.colors[kd+':'+n]=e.target.value;touchSettings();render(true)}}
   if(id==='imp'){const el=e.target,f=el.files&&el.files[0];if(!f)return;if(f.size===0){toast('Seçtiğin dosya boş (0 bayt). Dosyayı yeniden gönderip dene.',null,null,6000);el.value='';return}const r=new FileReader();r.onload=()=>{el.value='';mergeIn(r.result)};r.onerror=()=>{el.value='';toast('Dosya okunamadı. Metin olarak yapıştırmayı dene (Ayarlar).',null,null,6000)};r.readAsText(f)}
