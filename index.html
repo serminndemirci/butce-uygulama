@@ -332,6 +332,44 @@ nav svg{width:22px;height:22px}
 .invbox{background:var(--card);border-radius:18px;box-shadow:var(--sh1);padding:4px 16px}
 .trio .cell b.up{color:var(--inc)}.trio .cell b.dn{color:var(--exp)}
 nav button{font-size:10.5px}
+
+/* ikili (Canberk & Sermin) */
+.duo{position:relative;height:168px;margin:10px 16px 0;border-radius:22px;background:linear-gradient(180deg,#FFF7EC 0%,#FBEFE2 100%);box-shadow:var(--sh1);overflow:hidden;cursor:pointer;-webkit-user-select:none;user-select:none}
+.duo::after{content:"";position:absolute;left:0;right:0;bottom:0;height:22px;background:#F1E2CF}
+.duo .pc{position:absolute;bottom:10px;height:128px;width:auto;z-index:2;transition:transform .5s cubic-bezier(.3,1.4,.5,1);image-rendering:auto;pointer-events:none}
+.duo .pc.c{left:calc(50% - 22px)}
+.duo .pc.s{left:calc(50% + 72px)}
+.duo .bub{position:absolute;top:12px;left:12px;max-width:40%;z-index:3;background:#fff;border:2px solid #2B2440;border-radius:12px;padding:7px 10px;font-size:13px;font-weight:700;line-height:1.3;box-shadow:3px 3px 0 #2B2440}
+.duo .fx{position:absolute;inset:0;z-index:4;pointer-events:none}
+.duo .fx .h{position:absolute;bottom:122px;width:22px;opacity:0;animation:hfloat 2.4s ease-out infinite;image-rendering:pixelated}
+.duo .fx .x{position:absolute;font:900 26px/1 ui-monospace,monospace;color:#D2452F;text-shadow:2px 2px 0 #2B2440;animation:xpop .6s steps(2) infinite}
+.duo .fx .d{position:absolute;width:8px;height:11px;background:#7EC8F0;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;box-shadow:inset -2px -2px 0 #4FA3D1;animation:drop 1.2s ease-in infinite}
+@keyframes hfloat{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translateY(-50px) scale(1.1);opacity:0}}
+@keyframes xpop{50%{transform:translateY(-4px)}}
+@keyframes drop{0%{transform:translateY(0);opacity:1}100%{transform:translateY(26px);opacity:0}}
+@keyframes bob{50%{transform:translateY(-4px)}}
+@keyframes hugc{0%,100%{transform:translateX(26px) rotate(7deg)}50%{transform:translateX(26px) rotate(7deg) translateY(-6px)}}
+@keyframes hugs{0%,100%{transform:translateX(-26px) rotate(-7deg)}50%{transform:translateX(-26px) rotate(-7deg) translateY(-6px)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px) rotate(-1.5deg)}75%{transform:translateX(3px) rotate(1.5deg)}}
+@keyframes jumpscare{0%{transform:none}30%{transform:translateY(-34px) scale(1.06)}55%{transform:translateY(0)}70%{transform:translateY(-10px)}100%{transform:none}}
+@keyframes boo{0%{transform:none}35%{transform:translateX(var(--bx)) scale(1.12)}75%{transform:translateX(var(--bx)) scale(1.12)}100%{transform:none}}
+.duo.idle .pc.c,.duo.ok .pc.c{animation:bob 2.2s ease-in-out infinite}
+.duo.idle .pc.s,.duo.ok .pc.s{animation:bob 2.2s ease-in-out infinite .5s}
+.duo.happy .pc.c{animation:hugc 1.4s ease-in-out infinite}
+.duo.happy .pc.s{animation:hugs 1.4s ease-in-out infinite}
+.duo.scared .pc{animation:shake .25s linear infinite}
+.duo.scared .pc.s{animation-delay:.1s}
+.duo .pc.boo{--bx:30px;animation:boo 1.4s ease-in-out 1!important;z-index:3}
+.duo .pc.s.boo{--bx:-30px}
+.duo .pc.jmp{animation:jumpscare .9s ease-out 1,shake .2s linear .9s 2!important}
+/* kısa tepki penceresi */
+.duopop{position:fixed;z-index:29;left:50%;transform:translateX(-50%);bottom:calc(210px + env(safe-area-inset-bottom));width:min(92vw,360px);pointer-events:none;animation:dpin .35s cubic-bezier(.3,1.4,.5,1)}
+.duopop .duo{margin:0;height:150px;box-shadow:0 12px 34px rgba(43,36,64,.28)}
+.duopop .duo .pc{height:112px}
+.duopop.out{animation:dpout .3s ease-in forwards}
+@keyframes dpin{from{transform:translate(-50%,40px) scale(.9);opacity:0}}
+@keyframes dpout{to{transform:translate(-50%,30px) scale(.95);opacity:0}}
+@media (prefers-reduced-motion:reduce){.duo .pc,.duo .fx *,.duopop{animation:none!important}}
 </style>
 </head>
 <body>
@@ -540,6 +578,7 @@ function installBanner(){
 function viewSum(){
   const {y,m}=ym;
   let h=`<div class="seg2"><button class="${sub.sum==='month'?'on':''}" data-a="sub" data-v="month">Aylık</button><button class="${sub.sum==='year'?'on':''}" data-a="sub" data-v="year">Yıllık</button></div>`;
+  {const yr=sub.sum==='year',I=yr?sum(txsY('inc',y)):sum(txs('inc',y,m)),E=yr?sum(txsY('exp',y)):sum(txs('exp',y,m)),[md,msg]=duoMood(I,E,yr?'year':'month');h+=duoHTML(md,msg,'duo-main')}
   h+=installBanner();
   if(syncOn()&&D.sync.err)h+=`<div class="banner">Eşitleme başarısız: ${esc(D.sync.err)}</div>`;
   if(!persistent)h+=`<div class="banner">Bu tarayıcı verileri kalıcı saklamıyor. Ayarlar'dan düzenli yedek al.</div>`;
@@ -627,6 +666,7 @@ function togglePay(id,k){
     const rec={id:tid,type:'exp',date:ymd(dueDate(l,k)),who:l.who,cat:LOAN_CAT,note:`${l.name} ${k+1}/${l.n}`.slice(0,80),pay:l.pay||S.settings.pays[0],amount:l.mon,updated:ts,deleted:false};
     if(t)Object.assign(t,rec);else S.tx.push(rec);
     toast(`Ödendi. ${TL(l.mon)} gider olarak eklendi.`,'Geri al',()=>{const x=S.tx.find(y=>y.id===tid);if(x){x.deleted=true;x.updated=Date.now()}save();schedSync();refresh()});
+    if(loanStat(l,paidSet()).left===0)setTimeout(()=>duoPop('happy',`${l.name} bitti! Borç yok!`),50);
   }
   save();schedSync();refresh();
 }
@@ -787,6 +827,7 @@ function evMakeTx(r,a){
   const id=recTxId(r,y,m),rec={id,type:'exp',date:d,who:r.who,cat:r.cat,note:r.name,pay:r.pay||S.settings.pays[0],amount:a,updated:Date.now(),deleted:false};
   const old=S.tx.find(t=>t.id===id);if(old)Object.assign(old,rec);else S.tx.push(rec);
   save();schedSync();
+  {const st=evStat(y,m);if(st.n&&st.paid===st.n)setTimeout(()=>duoPop('happy','Ev ödemeleri tamam! Rahatız.','wink'),50)}
   toast(`${r.name}: ${TL(a)} gider olarak eklendi.`,'Geri al',()=>{const x=S.tx.find(t=>t.id===id);if(x){x.deleted=true;x.updated=Date.now()}save();schedSync();render(true);if(sheet&&sheet.kind==='ev')drawSheet()});
 }
 function evToggle(id){
@@ -863,6 +904,49 @@ function invValSheet(s){
   return `<h3>${esc(s.k)}: güncel değer</h3><p class="note" style="margin:0">Elindeki ${esc(s.k.toLocaleLowerCase('tr-TR'))} yatırımının bugünkü toplam değerini gir. Boş bırakıp kaydedersen silinir.</p>
     <label class="amt-l"><span>Tutar (₺)</span><em>₺</em><input id="f-amt" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(s.amount)}"></label>
     <div class="acts"><button class="btn ghost" data-a="closeSheet">Vazgeç</button><button class="btn" data-a="invvalsave">Kaydet</button></div>`;
+}
+
+
+/* ---------- ikili: Canberk & Sermin ---------- */
+const DUO_IMG={h:'img/heart.png'};
+const FACE={c:f=>`img/canberk_${f}.png`,s:f=>`img/sermin_${f}.png`};
+const MOOD_FACE={happy:'excited',ok:'wink',idle:'hero',scared:'surprised'};
+['wink','excited','hero','surprised'].forEach(f=>{new Image().src=FACE.c(f);new Image().src=FACE.s(f)});
+function duoFx(mood){
+  if(mood==='happy')return [50,66,82,58,74].map((l,i)=>`<img class="h" src="${DUO_IMG.h}" alt="" style="left:${l}%;animation-delay:${i*.45}s">`).join('');
+  if(mood==='ok')return `<img class="h" src="${DUO_IMG.h}" alt="" style="left:72%">`;
+  if(mood==='scared')return `<span class="x" style="left:calc(50% + 14px);top:12px">!</span><span class="x" style="left:calc(50% + 112px);top:12px;animation-delay:.3s">!</span><span class="d" style="left:calc(50% + 60px);top:50px"></span><span class="d" style="left:calc(50% + 150px);top:48px;animation-delay:.5s"></span>`;
+  return '';
+}
+function duoHTML(mood,msg,id,face){
+  const fc=face||MOOD_FACE[mood]||'wink';
+  return `<div class="duo ${mood}"${id?` id="${id}" data-a="duotap"`:''} role="img" aria-label="${esc(S.settings.p1)} ve ${esc(S.settings.p2)}: ${esc(msg)}">
+    <div class="bub">${esc(msg)}</div>
+    <img class="pc c" src="${FACE.c(fc)}" alt=""><img class="pc s" src="${FACE.s(fc)}" alt="">
+    <div class="fx">${duoFx(mood)}</div></div>`;
+}
+function duoMood(I,E,period){
+  if(!I&&!E)return['idle',period==='year'?'Bu yıl henüz kayıt yok.':'Bu ay henüz kayıt yok. Hadi başlayalım!'];
+  if(!I)return['ok','Gelir henüz girilmemiş, harcamalar başladı bile!'];
+  const net=I-E,r=net/I;
+  if(net<0)return['scared',`Eyvah! Gelirin ${pct(-r)} üstündeyiz!`];
+  if(r>=.2)return['happy',`Harika! ${period==='year'?'Bu yıl':'Bu ay'} ${pct(r)} biriktirdik.`];
+  return['ok',`İdare ediyoruz, ${pct(r)} biriktirdik.`];
+}
+let popT=null;
+function duoPop(mood,msg,face){
+  let h=document.getElementById('duopop');if(h)h.remove();clearTimeout(popT);
+  h=document.createElement('div');h.id='duopop';h.className='duopop';h.setAttribute('aria-live','polite');h.innerHTML=duoHTML(mood,msg,null,face);document.body.appendChild(h);
+  popT=setTimeout(()=>{h.classList.add('out');setTimeout(()=>h.remove(),320)},2600);
+}
+function duoTap(el){
+  const c=el.querySelector('.pc.c'),s2=el.querySelector('.pc.s');if(!c||el.dataset.busy)return;
+  el.dataset.busy='1';const cScares=Math.random()<.5,a=cScares?c:s2,b=cScares?s2:c,bub=el.querySelector('.bub'),old=bub.textContent;
+  const aw=cScares?'c':'s',bw=cScares?'s':'c',as=a.src,bs=b.src;
+  a.src=FACE[aw]('hero');a.classList.add('boo');
+  setTimeout(()=>{b.src=FACE[bw]('surprised');b.classList.add('jmp');bub.textContent='Böö! 👻'},350);
+  setTimeout(()=>{bub.textContent='Ayy, korktum!';a.src=FACE[aw]('wink')},1000);
+  setTimeout(()=>{a.classList.remove('boo');b.classList.remove('jmp');a.src=as;b.src=bs;bub.textContent=old;delete el.dataset.busy},2200);
 }
 
 /* ---------- oyun: 2048 ---------- */
@@ -1057,6 +1141,14 @@ function saveTx(){
   const [yy,mm]=rec.date.split('-').map(Number);
   if(!(yy===ym.y&&mm===ym.m))ym={y:yy,m:mm};
   sheet=null;drawSheet();render(true);toast('Kaydedildi');
+  if(i<0)duoReact(rec);
+}
+function duoReact(rec){
+  const [y,m]=rec.date.split('-').map(Number),I=sum(txs('inc',y,m)),E=sum(txs('exp',y,m));
+  if(rec.type==='inc')return duoPop('happy',rec.amount>=1000?'Yaşasın, para geldi!':'Gelir eklendi, ne güzel!');
+  if(rec.cat===INV_CAT)return duoPop('happy','Geleceğimize yatırım!','hero');
+  if(I>0&&E>I&&E-rec.amount<=I)return duoPop('scared','Eyvah! Bu ay gelirin üstüne çıktık!');
+  if(I>0&&rec.amount>=I*.15)return duoPop('scared','Ooo, bu büyük bir harcama!');
 }
 function delTx(id){
   const t=S.tx.find(x=>x.id===id);if(!t)return;
@@ -1161,6 +1253,7 @@ const act={
     touchSettings();sheet=null;drawSheet();render(true);toast(raw?'Güncel değer kaydedildi':'Güncel değer silindi')},
   gnew(){if(G&&G.s>0&&!G.over&&!confirm('Yeni oyun başlasın mı? Bu oyundaki puanın kaybolur.'))return;gNew();drawGame()},
   gkeep(){G.keep=true;gSave();drawGame()},
+  duotap(el){duoTap(el)},
   catopen(el){sheet={kind:'cat',cat:el.dataset.c};drawSheet()},
   catadd(el){const c=el.dataset.c;openSheet('exp',null);sheet.cat=c;drawSheet();setTimeout(()=>{const a=$('#f-amt');a&&a.focus()},60)},
   evopen(){sheet={kind:'ev'};drawSheet()},
