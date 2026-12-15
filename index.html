@@ -295,6 +295,22 @@ nav svg{width:22px;height:22px}
 .g-ov .acts{margin:0}
 .g-help{font-size:13px;color:var(--mute);text-align:center;margin:12px 16px 0}
 @media (prefers-reduced-motion:reduce){.g-cell.n,.g-cell.m{animation:none}}
+
+/* ev ödemeleri */
+.evcard{display:flex;align-items:center;gap:12px;width:calc(100% - 32px);margin:12px 16px 0;padding:14px 16px;text-align:left;background:var(--card);border-radius:20px;box-shadow:var(--sh1)}
+.evcard .ei{width:42px;height:42px;border-radius:14px;background:#FCEBD7;display:flex;align-items:center;justify-content:center;flex:none}
+.evcard .ei svg{width:22px;height:22px;stroke:#C9782B;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.evcard>span{flex:1;min-width:0}
+.evcard b{display:block;font-weight:700}
+.evcard small{display:block;font-size:13px;color:var(--mute)}
+.evcard .go{color:var(--mute);font-size:22px;flex:none}
+.evcard .pill{flex:none}
+.evcard .pill{font-size:12px;font-weight:700;border-radius:10px;padding:3px 9px;background:#E7F6EF;color:var(--inc);white-space:nowrap}
+.evcard .pill.w{background:#FDECE8;color:var(--exp)}
+.row.ev>span:nth-child(2){min-width:0;cursor:pointer}
+.row.ev .am{cursor:pointer}
+.row.ev.late .when{color:var(--exp);font-weight:600}
+.addln{display:block;width:100%;margin-top:10px;padding:12px;border:1.5px dashed #D9CDBE;border-radius:16px;color:var(--mute);font-weight:600}
 </style>
 </head>
 <body>
@@ -332,7 +348,16 @@ const compact=n=>n>=1e6?(n/1e6).toLocaleString('tr-TR',{maximumFractionDigits:1}
 const DEF=()=>({v:1,settingsUpdated:0,settings:{p1:'Canberk',p2:'Sermin',colors:{},
   expCats:['Kira / Konut Aidatı','Faturalar','Market / Gıda','Ulaşım / Akaryakıt','Sağlık','Eğitim','Restoran & Kafe','Eğlence & Hobi','Giyim','Kişisel Bakım','Kredi / Borç Taksiti','Abonelikler','Ev & Eşya','Seyahat & Tatil','Hediye & Bağış','Diğer'],
   incSources:['Maaş','Ek Gelir','Prim / İkramiye','Kira Geliri','Yatırım Geliri','Diğer'],
-  pays:['Nakit','Kredi Kartı','Banka Kartı','Havale / EFT'],loans:[]},tx:[]});
+  pays:['Nakit','Kredi Kartı','Banka Kartı','Havale / EFT'],loans:[],recs:DEF_RECS()},tx:[]});
+function DEF_RECS(){const K='Kira / Konut Aidatı',F='Faturalar';
+  return [['ev-kira','Kira',K],['ev-aidat','Aidat',K],['ev-elektrik','Elektrik',F],['ev-su','Su',F],['ev-dogalgaz','Doğalgaz',F],['ev-internet','İnternet',F]]
+    .map(([id,name,cat])=>({id,name,cat,amt:0,day:0,who:'sh',pay:'',updated:0,deleted:false}))}
+function cleanRec(r){
+  if(!r||typeof r!=='object'||!r.id)return null;
+  const amt=Math.round(Number(r.amt)*100)/100,day=Math.round(Number(r.day));
+  return{id:String(r.id).slice(0,40),name:String(r.name||'Ödeme').slice(0,40),cat:String(r.cat||'Diğer').slice(0,40),amt:amt>0?amt:0,day:day>=1&&day<=31?day:0,
+    who:['p1','p2','sh'].includes(r.who)?r.who:'sh',pay:String(r.pay||'').slice(0,40),updated:Number(r.updated)||0,deleted:!!r.deleted};
+}
 function cleanLoan(l){
   if(!l||typeof l!=='object')return null;
   const mon=Math.round(Number(l.mon)*100)/100,n=Math.round(Number(l.n));
@@ -356,6 +381,7 @@ function clean(d){
   const col={};if(s.colors&&typeof s.colors==='object')Object.keys(s.colors).forEach(k=>{if(/^#[0-9a-fA-F]{6}$/.test(s.colors[k]))col[String(k).slice(0,50)]=s.colors[k]});
   s.colors=col;
   s.loans=(Array.isArray(s.loans)?s.loans:[]).map(cleanLoan).filter(Boolean);
+  s.recs=(Array.isArray(s.recs)?s.recs:DEF_RECS()).map(cleanRec).filter(Boolean);
   return{v:1,settingsUpdated:Number(d.settingsUpdated)||0,settings:s,tx:(Array.isArray(d.tx)?d.tx:[]).map(cleanTx).filter(Boolean)};
 }
 let persistent=true;
@@ -426,7 +452,7 @@ function viewMoney(type){
   const {y,m}=ym,isInc=type==='inc',arr=txs(type,y,m),T=sum(arr);
   let h=`<div class="total ${type}"><p class="cap">Toplam ${isInc?'gelir':'gider'}</p><p class="big">${TL(T,0)}</p></div>`;
   h+=`<div class="seg2"><button class="${sub[type]==='list'?'on':''}" data-a="sub" data-v="list">Liste</button><button class="${sub[type]==='chart'?'on':''}" data-a="sub" data-v="chart">Karşılaştırma</button></div>`;
-  return h+(sub[type]==='list'?listMoney(type,arr,T):chartMoney(type,arr,T));
+  return h+(type==='exp'&&sub.exp==='list'?evCard():'')+(sub[type]==='list'?listMoney(type,arr,T):chartMoney(type,arr,T));
 }
 function listMoney(type,arr,T){
   const isInc=type==='inc',kind=isInc?'i':'e';
@@ -670,6 +696,87 @@ function delLoan(id){
 }
 
 
+
+/* ---------- ev ödemeleri ---------- */
+const HOME='<svg viewBox="0 0 24 24"><path d="M3.5 11L12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/></svg>';
+const recs=()=>S.settings.recs.filter(r=>!r.deleted);
+const recById=id=>S.settings.recs.find(r=>r.id===id);
+const recTxId=(r,y,m)=>`rc-${r.id}-${y}-${pad(m)}`;
+const recTx=(r,y,m)=>{const id=recTxId(r,y,m);return S.tx.find(t=>t.id===id&&!t.deleted)};
+const recDay=(r,y,m)=>Math.min(r.day,new Date(y,m,0).getDate());
+function recLate(r,y,m){if(!r.day)return false;return ymd(now)>`${y}-${pad(m)}-${pad(recDay(r,y,m))}`}
+function lastAmt(r){const t=live().filter(x=>x.id.startsWith(`rc-${r.id}-`)).sort((a,b)=>b.date.localeCompare(a.date))[0];return t?t.amount:0}
+function evStat(y,m){const L=recs();let paid=0,due=0,late=0;L.forEach(r=>{if(recTx(r,y,m))paid++;else{due+=r.amt||0;if(recLate(r,y,m))late++}});return{n:L.length,paid,due,late}}
+function evCard(){
+  const {y,m}=ym,s=evStat(y,m);if(!s.n&&!S.settings.recs.length)return '';
+  const pill=!s.n?'':s.paid===s.n?'<span class="pill">Tamamı ödendi</span>':s.late?`<span class="pill w">${s.late} gecikti</span>`:'';
+  return `<button class="evcard" data-a="evopen"><span class="ei">${HOME}</span><span><b>Ev ödemeleri</b><small>${s.n?`${MONTHS[m-1]}: ${s.paid}/${s.n} ödendi${s.due?' · kalan '+TL(s.due,0):''}`:'Kira, aidat, faturalar'}</small></span>${pill}<span class="go">›</span></button>`;
+}
+function evRow(r,y,m){
+  const t=recTx(r,y,m),paid=!!t,late=!paid&&recLate(r,y,m);
+  const sub=[r.day?`Ayın ${r.day}. günü`:'',r.amt?'Sabit tutar':'Tutar her ay girilir',who(r.who)].filter(Boolean).join(' · ');
+  const amt=paid?TL(t.amount):r.amt?TL(r.amt):'–';
+  return `<div class="row inst ev${late?' late':''}">
+    <button class="chk ${paid?'on':''}" data-a="evpay" data-id="${esc(r.id)}" aria-pressed="${paid}" aria-label="${esc(r.name)} ${paid?'ödendi, geri almak için dokun':'ödendi olarak işaretle'}">${CHK}</button>
+    <span data-a="evedit" data-id="${esc(r.id)}"><b>${esc(r.name)}</b><small><span class="t">${late?'<span class="when">Günü geçti</span> · ':''}${esc(sub)}</span></small></span>
+    <span class="am" data-a="evedit" data-id="${esc(r.id)}"><b>${amt}</b><small>${paid?'ödendi':esc(r.cat)}</small></span></div>`;
+}
+function evSheet(){
+  const {y,m}=ym,L=recs().slice().sort((a,b)=>(a.day||99)-(b.day||99)),s=evStat(y,m);
+  return `<h3>Ev ödemeleri</h3><p class="note" style="margin:0">${MONTHS[m-1]} ${y} · ${s.paid}/${s.n} ödendi${s.due?' · kalan sabit ödemeler '+TL(s.due,0):''}</p>
+    ${L.length?`<div class="rows">${L.map(r=>evRow(r,y,m)).join('')}</div>`:'<p class="muted" style="margin-top:14px">Henüz ödeme yok.</p>'}
+    <p class="note">Tike basınca Gider'e kayıt eklenir. Tutarı değişen faturalarda tutarı sorar. Düzenlemek için ödemenin adına dokun.</p>
+    <button class="addln" data-a="evnew">+ Ödeme ekle</button>
+    <div class="acts"><button class="btn" data-a="closeSheet">Kapat</button></div>`;
+}
+function evAmtSheet(s){
+  const r=recById(s.id);
+  return `<h3>${esc(r.name)}</h3><p class="note" style="margin:0">${MONTHS[ym.m-1]} ${ym.y} tutarını gir.</p>
+    <label class="amt-l"><span>Tutar (₺)</span><em>₺</em><input id="f-amt" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(s.amount)}"></label>
+    <div class="acts"><button class="btn ghost" data-a="evback">Vazgeç</button><button class="btn" data-a="evamtsave">Kaydet</button></div>`;
+}
+function evItemSheet(s){
+  const cats=withCur(allExp(),s.cat),pays=withCur(S.settings.pays,s.pay);
+  return `<h3>${s.id?'Ödemeyi düzenle':'Ödeme ekle'}</h3>
+    <label class="field" style="margin-top:12px"><span>Ad</span><input type="text" id="ev-name" maxlength="40" placeholder="Örn. Kira" value="${esc(s.name)}"></label>
+    <label class="field"><span>Kategori</span><select id="ev-cat">${cats.map(c=>`<option ${c===s.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
+    <div class="two-f">
+      <label class="field"><span>Aylık tutar (₺)</span><input type="text" id="ev-amt" inputmode="decimal" placeholder="Değişken" value="${esc(s.amt)}"></label>
+      <label class="field"><span>Ayın kaçında</span><input type="text" id="ev-day" inputmode="numeric" placeholder="Örn. 5" value="${esc(s.day)}"></label>
+    </div>
+    <p class="note" style="margin:-6px 0 12px">Tutar her ay değişiyorsa boş bırak, öderken sorulur.</p>
+    <div class="field"><span>Kim ödüyor</span><div class="seg">${['p1','p2','sh'].map(k=>`<button class="w-${k} ${s.who===k?'on':''}" data-a="evwho" data-v="${k}">${esc(who(k))}</button>`).join('')}</div></div>
+    <label class="field"><span>Ödeme yöntemi</span><select id="ev-pay">${pays.map(c=>`<option ${c===s.pay?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
+    <div class="acts">${s.id?'<button class="btn ghost danger" data-a="evdel">Sil</button>':''}<button class="btn ghost" data-a="evback">Vazgeç</button><button class="btn" data-a="evsave">Kaydet</button></div>`;
+}
+function readEvForm(){if(!sheet||sheet.kind!=='evitem')return;[['name','ev-name'],['cat','ev-cat'],['amt','ev-amt'],['day','ev-day'],['pay','ev-pay']].forEach(([k,id])=>{const e=$('#'+id);if(e)sheet[k]=e.value})}
+function evMakeTx(r,a){
+  const {y,m}=ym,inView=now.getFullYear()===y&&now.getMonth()+1===m;
+  const d=r.day?`${y}-${pad(m)}-${pad(recDay(r,y,m))}`:inView?ymd(now):`${y}-${pad(m)}-01`;
+  const id=recTxId(r,y,m),rec={id,type:'exp',date:d,who:r.who,cat:r.cat,note:r.name,pay:r.pay||S.settings.pays[0],amount:a,updated:Date.now(),deleted:false};
+  const old=S.tx.find(t=>t.id===id);if(old)Object.assign(old,rec);else S.tx.push(rec);
+  save();schedSync();
+  toast(`${r.name}: ${TL(a)} gider olarak eklendi.`,'Geri al',()=>{const x=S.tx.find(t=>t.id===id);if(x){x.deleted=true;x.updated=Date.now()}save();schedSync();render(true);if(sheet&&sheet.kind==='ev')drawSheet()});
+}
+function evToggle(id){
+  const r=recById(id);if(!r)return;const {y,m}=ym,t=recTx(r,y,m);
+  if(t){t.deleted=true;t.updated=Date.now();save();schedSync();
+    toast(`${r.name} ödenmedi olarak işaretlendi`,'Geri al',()=>{t.deleted=false;t.updated=Date.now();save();schedSync();render(true);if(sheet&&sheet.kind==='ev')drawSheet()});
+    render(true);drawSheet();return}
+  if(r.amt>0){evMakeTx(r,r.amt);render(true);drawSheet();return}
+  const la=lastAmt(r);sheet={kind:'evamt',id,amount:la?String(la).replace('.',','):''};drawSheet();
+  setTimeout(()=>{const a=$('#f-amt');a&&a.focus()},60);
+}
+function evSave(){
+  readEvForm();const s=sheet,name=s.name.trim(),amt=String(s.amt).trim()?parseAmt(s.amt):0,day=String(s.day).trim()?Math.round(Number(s.day)):0;
+  if(!name){toast('Ödemeye bir ad ver.');$('#ev-name').focus();return}
+  if(isNaN(amt)||amt<0){toast('Tutar geçerli değil.');return}
+  if(!(day>=0&&day<=31)){toast('Gün 1 ile 31 arasında olmalı.');return}
+  const rec=cleanRec({id:s.id||'ev-'+uid(),name,cat:s.cat,amt,day,who:s.who,pay:s.pay,updated:Date.now(),deleted:false});
+  const i=S.settings.recs.findIndex(x=>x.id===rec.id);if(i>=0)S.settings.recs[i]=rec;else S.settings.recs.push(rec);
+  touchSettings();sheet={kind:'ev'};drawSheet();render(true);toast('Kaydedildi');
+}
+
 /* ---------- oyun: 2048 ---------- */
 const GC={2:['#F3EADF','#5B5048'],4:['#EEDDC6','#5B5048'],8:['#F6B26B'],16:['#F2945A'],32:['#EE7650'],64:['#E2553A'],128:['#EFCB5E'],256:['#ECBF4A'],512:['#E8B238'],1024:['#E2A52A'],2048:['#D9961B']};
 let G=null;
@@ -811,6 +918,14 @@ function drawSheet(){
       <div class="acts"><button class="btn" data-a="obdone">Başla</button></div></div>`;
     return;
   }
+  if(s.kind==='ev'||s.kind==='evitem'||s.kind==='evamt'){
+    const old=L.querySelector('.sheet'),st=old?old.scrollTop:0,key=s.kind+(s.id||''),same=old&&old.dataset.k===key;
+    if(s.kind!=='ev'&&!recById(s.id||'')&&s.kind==='evamt'){sheet={kind:'ev'};drawSheet();return}
+    const body=s.kind==='ev'?evSheet():s.kind==='evamt'?evAmtSheet(s):evItemSheet(s);
+    L.innerHTML=`<div class="backdrop" data-a="closeSheet"></div><div class="sheet${old?' still':''}" data-k="${esc(key)}" role="dialog" aria-modal="true" aria-label="Ev ödemeleri"><div class="grab"></div>${body}</div>`;
+    if(same)L.querySelector('.sheet').scrollTop=st;
+    return;
+  }
   if(s.kind==='loan'||s.kind==='lndet'){
     const old=L.querySelector('.sheet'),st=old?old.scrollTop:0,same=old&&old.dataset.k===s.kind+(s.id||'');
     const body=s.kind==='loan'?loanForm(s):(()=>{const l=loanById(s.id);return l&&!l.deleted?loanDetail(l):null})();
@@ -885,11 +1000,13 @@ function mergeCore(obj){
     if(inc.settingsUpdated>S.settingsUpdated){S.settings.p1=inc.settings.p1;S.settings.p2=inc.settings.p2;S.settingsUpdated=inc.settingsUpdated}
     ['expCats','incSources','pays'].forEach(k=>inc.settings[k].forEach(n=>{if(!S.settings[k].includes(n))S.settings[k].push(n)}));
     Object.keys(inc.settings.colors).forEach(k=>{if(!S.settings.colors[k])S.settings.colors[k]=inc.settings.colors[k]});
-    if(Array.isArray(obj.settings.loans)){
-      const lm=new Map(S.settings.loans.map(l=>[l.id,l])),im=new Set(inc.settings.loans.map(l=>l.id));
-      inc.settings.loans.forEach(l=>{const c=lm.get(l.id);if(!c){S.settings.loans.push(l);ln++}else if(l.updated>c.updated){Object.assign(c,l);ln++}});
-      if(S.settings.loans.some(l=>!im.has(l.id)||l.updated>inc.settings.loans.find(x=>x.id===l.id).updated))S.settingsUpdated=Math.max(S.settingsUpdated,inc.settingsUpdated)+1;
-    }
+    ['loans','recs'].forEach(key=>{
+      if(!Array.isArray(obj.settings[key]))return;
+      const mine=S.settings[key],theirs=inc.settings[key];
+      const lm=new Map(mine.map(l=>[l.id,l])),im=new Map(theirs.map(l=>[l.id,l]));
+      theirs.forEach(l=>{const c=lm.get(l.id);if(!c){mine.push(l);ln++}else if(l.updated>c.updated){Object.assign(c,l);ln++}});
+      if(mine.some(l=>!im.has(l.id)||l.updated>im.get(l.id).updated))S.settingsUpdated=Math.max(S.settingsUpdated,inc.settingsUpdated)+1;
+    });
   }
   return{add,upd,same,ln,valid:inc.tx.length};
 }
@@ -943,6 +1060,16 @@ const act={
   add(){if(view==='loan')openLoan(null);else openSheet(view==='inc'?'inc':'exp',null)},
   gnew(){if(G&&G.s>0&&!G.over&&!confirm('Yeni oyun başlasın mı? Bu oyundaki puanın kaybolur.'))return;gNew();drawGame()},
   gkeep(){G.keep=true;gSave();drawGame()},
+  evopen(){sheet={kind:'ev'};drawSheet()},
+  evpay(el){evToggle(el.dataset.id)},
+  evedit(el){const r=recById(el.dataset.id);if(!r)return;sheet={kind:'evitem',id:r.id,name:r.name,cat:r.cat,amt:r.amt?String(r.amt).replace('.',','):'',day:r.day?String(r.day):'',who:r.who,pay:r.pay||S.settings.pays[0]};drawSheet()},
+  evnew(){sheet={kind:'evitem',id:null,name:'',cat:S.settings.expCats.includes('Faturalar')?'Faturalar':S.settings.expCats[0],amt:'',day:'',who:'sh',pay:S.settings.pays[0]};drawSheet();setTimeout(()=>{const a=$('#ev-name');a&&a.focus()},60)},
+  evwho(el){readEvForm();sheet.who=el.dataset.v;drawSheet()},
+  evback(){sheet={kind:'ev'};drawSheet()},
+  evsave(){evSave()},
+  evdel(){const r=recById(sheet.id);if(!r||!confirm(`"${r.name}" listeden silinsin mi? Daha önce eklenen gider kayıtları kalır.`))return;r.deleted=true;r.updated=Date.now();touchSettings();sheet={kind:'ev'};drawSheet();render(true);
+    toast('Ödeme silindi','Geri al',()=>{r.deleted=false;r.updated=Date.now();touchSettings();render(true);if(sheet&&sheet.kind==='ev')drawSheet()})},
+  evamtsave(){const r=recById(sheet.id),a=parseAmt(sheet.amount);if(!(a>0)){toast("Tutarı gir (0'dan büyük bir sayı).");$('#f-amt').focus();return}evMakeTx(r,a);sheet={kind:'ev'};drawSheet();render(true)},
   lnopen(el){sheet={kind:'lndet',id:el.dataset.id};drawSheet()},
   lnpay(el){togglePay(el.dataset.id,+el.dataset.k)},
   lnedit(){openLoan(sheet.id)},
@@ -998,6 +1125,7 @@ const act={
 };
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;const f=act[el.dataset.a];if(f){e.preventDefault();f(el)}});
 document.addEventListener('input',e=>{
+  if(sheet&&sheet.kind==='evamt'&&e.target.id==='f-amt')sheet.amount=e.target.value;
   if(sheet&&sheet.kind==='tx'){const id=e.target.id;
     if(id==='f-amt')sheet.amount=e.target.value;else if(id==='f-note')sheet.note=e.target.value;else if(id==='f-date')sheet.date=e.target.value}
   if(sheet&&sheet.kind==='loan'&&/^ln-/.test(e.target.id)){
@@ -1020,7 +1148,7 @@ document.addEventListener('submit',e=>{
   if(!v)return;if(S.settings[k].includes(v)){toast('Bu ad zaten listede var.');return}
   S.settings[k].push(v);touchSettings();render(true);
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet&&sheet.kind!=='onboard'){sheet=null;drawSheet()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet&&sheet.kind!=='onboard'){sheet=null;drawSheet()}if(e.key==='Enter'&&sheet&&sheet.kind==='evamt'){e.preventDefault();act.evamtsave()}});
 
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
 render();
