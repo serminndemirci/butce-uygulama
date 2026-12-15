@@ -311,6 +311,9 @@ nav svg{width:22px;height:22px}
 .row.ev .am{cursor:pointer}
 .row.ev.late .when{color:var(--exp);font-weight:600}
 .addln{display:block;width:100%;margin-top:10px;padding:12px;border:1.5px dashed #D9CDBE;border-radius:16px;color:var(--mute);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{height:36px;padding:0 14px;border-radius:18px;background:var(--card);border:1px solid var(--line);font-size:14px;font-weight:600;color:var(--ink)}
+.chip.on{background:#FCEBD7;border-color:#F0C796;color:#9A5A1C}
 </style>
 </head>
 <body>
@@ -702,10 +705,19 @@ const HOME='<svg viewBox="0 0 24 24"><path d="M3.5 11L12 4l8.5 7"/><path d="M5.5
 const recs=()=>S.settings.recs.filter(r=>!r.deleted);
 const recById=id=>S.settings.recs.find(r=>r.id===id);
 const recTxId=(r,y,m)=>`rc-${r.id}-${y}-${pad(m)}`;
-const recTx=(r,y,m)=>{const id=recTxId(r,y,m);return S.tx.find(t=>t.id===id&&!t.deleted)};
+const wds=x=>String(x||'').toLocaleLowerCase('tr-TR').split(/[^0-9a-zçğıöşüâîû]+/).filter(Boolean);
+function recMatch(r,t){ // elle girilen gider bu ev ödemesine mi ait? (açıklama ya da kategori adı ödemenin adını içeriyorsa)
+  if(t.type!=='exp'||t.deleted)return false;
+  if(t.id.startsWith('rc-'))return t.id.startsWith(`rc-${r.id}-`);
+  if(t.id.startsWith('ln-'))return false;
+  const n=wds(r.name);if(!n.length)return false;
+  const has=w=>{for(let i=0;i+n.length<=w.length;i++)if(n.every((x,j)=>w[i+j]===x))return true;return false};
+  return has(wds(t.note))||wds(t.cat).join(' ')===n.join(' ');
+}
+const recTx=(r,y,m)=>{const id=recTxId(r,y,m);return S.tx.find(t=>t.id===id&&!t.deleted)||txs('exp',y,m).find(t=>recMatch(r,t))};
 const recDay=(r,y,m)=>Math.min(r.day,new Date(y,m,0).getDate());
 function recLate(r,y,m){if(!r.day)return false;return ymd(now)>`${y}-${pad(m)}-${pad(recDay(r,y,m))}`}
-function lastAmt(r){const t=live().filter(x=>x.id.startsWith(`rc-${r.id}-`)).sort((a,b)=>b.date.localeCompare(a.date))[0];return t?t.amount:0}
+function lastAmt(r){const t=live().filter(x=>recMatch(r,x)).sort((a,b)=>b.date.localeCompare(a.date))[0];return t?t.amount:0}
 function evStat(y,m){const L=recs();let paid=0,due=0,late=0;L.forEach(r=>{if(recTx(r,y,m))paid++;else{due+=r.amt||0;if(recLate(r,y,m))late++}});return{n:L.length,paid,due,late}}
 function evCard(){
   const {y,m}=ym,s=evStat(y,m);if(!s.n&&!S.settings.recs.length)return '';
@@ -719,13 +731,13 @@ function evRow(r,y,m){
   return `<div class="row inst ev${late?' late':''}">
     <button class="chk ${paid?'on':''}" data-a="evpay" data-id="${esc(r.id)}" aria-pressed="${paid}" aria-label="${esc(r.name)} ${paid?'ödendi, geri almak için dokun':'ödendi olarak işaretle'}">${CHK}</button>
     <span data-a="evedit" data-id="${esc(r.id)}"><b>${esc(r.name)}</b><small><span class="t">${late?'<span class="when">Günü geçti</span> · ':''}${esc(sub)}</span></small></span>
-    <span class="am" data-a="evedit" data-id="${esc(r.id)}"><b>${amt}</b><small>${paid?'ödendi':esc(r.cat)}</small></span></div>`;
+    <span class="am" data-a="evedit" data-id="${esc(r.id)}"><b>${amt}</b><small>${paid?(t.id.startsWith('rc-')?'ödendi':'Gider kaydından'):esc(r.cat)}</small></span></div>`;
 }
 function evSheet(){
   const {y,m}=ym,L=recs().slice().sort((a,b)=>(a.day||99)-(b.day||99)),s=evStat(y,m);
   return `<h3>Ev ödemeleri</h3><p class="note" style="margin:0">${MONTHS[m-1]} ${y} · ${s.paid}/${s.n} ödendi${s.due?' · kalan sabit ödemeler '+TL(s.due,0):''}</p>
     ${L.length?`<div class="rows">${L.map(r=>evRow(r,y,m)).join('')}</div>`:'<p class="muted" style="margin-top:14px">Henüz ödeme yok.</p>'}
-    <p class="note">Tike basınca Gider'e kayıt eklenir. Tutarı değişen faturalarda tutarı sorar. Düzenlemek için ödemenin adına dokun.</p>
+    <p class="note">Gider'e açıklamasında ya da kategorisinde ödemenin adı geçen bir kayıt girersen (örn. açıklama: Kira) burada kendiliğinden ödendi görünür. Tike basınca Gider'e kayıt eklenir. Tutarı değişen faturalarda tutarı sorar. Düzenlemek için ödemenin adına dokun.</p>
     <button class="addln" data-a="evnew">+ Ödeme ekle</button>
     <div class="acts"><button class="btn" data-a="closeSheet">Kapat</button></div>`;
 }
@@ -941,6 +953,7 @@ function drawSheet(){
     <div class="field"><span>Kim</span><div class="seg">${['p1','p2','sh'].map(k=>`<button class="w-${k} ${s.who===k?'on':''}" data-a="swho" data-v="${k}">${esc(who(k))}</button>`).join('')}</div></div>
     <label class="field"><span>${exp?'Kategori':'Kaynak'}</span><select id="f-cat">${cats.map(c=>`<option ${c===s.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
     <label class="field"><span>Tarih</span><input type="date" id="f-date" value="${esc(s.date)}"></label>
+    ${exp&&recs().length?`<div class="field"><span>Ev ödemesi mi?</span><div class="chips">${recs().map(r=>`<button class="chip ${recMatch(r,{type:'exp',id:'',note:s.note,cat:s.cat})?'on':''}" data-a="txrec" data-id="${esc(r.id)}">${esc(r.name)}</button>`).join('')}</div></div>`:''}
     <label class="field"><span>Açıklama</span><input type="text" id="f-note" maxlength="80" placeholder="İsteğe bağlı" value="${esc(s.note)}"></label>
     ${exp?`<label class="field"><span>Ödeme yöntemi</span><select id="f-pay">${pays.map(c=>`<option ${c===s.pay?'selected':''}>${esc(c)}</option>`).join('')}</select></label>`:''}
     <div class="acts">${s.id?'<button class="btn ghost danger" data-a="delTx">Sil</button>':''}<button class="btn" data-a="saveTx">Kaydet</button></div></div>`;
@@ -1081,6 +1094,9 @@ const act={
   'pk-inc'(el){pick.inc=+el.dataset.i;render(true)},'pk-exp'(el){pick.exp=+el.dataset.i;render(true)},'pk-sum'(el){pick.sum=+el.dataset.i;render(true)},
   closeSheet(){sheet=null;drawSheet()},
   swho(el){sheet.who=el.dataset.v;drawSheet()},
+  txrec(el){const r=recById(el.dataset.id);if(!r)return;const on=recMatch(r,{type:'exp',id:'',note:sheet.note,cat:sheet.cat});
+    if(on){sheet.note=''}else{sheet.note=r.name;sheet.cat=r.cat;if(!String(sheet.amount).trim()){const a=r.amt||lastAmt(r);if(a)sheet.amount=String(a).replace('.',',')}}
+    drawSheet()},
   saveTx(){saveTx()}, delTx(){delTx(sheet.id)},
   me(el){D.me=el.dataset.v;saveDev();render(true)},
   obme(el){sheet.me=el.dataset.v;sheet.p1=$('#ob-p1').value;sheet.p2=$('#ob-p2').value;drawSheet();$('#ob-p1').value=sheet.p1;$('#ob-p2').value=sheet.p2},
