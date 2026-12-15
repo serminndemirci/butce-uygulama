@@ -924,6 +924,7 @@ function viewInv(){
   const pl=cur-T,anyVal=types.some(k=>invVal(k));
   let h=`<div class="trio"><div class="diff"><small>Toplam yatırım</small><b>${TL(T,0)}</b></div>
     <div class="two"><div class="cell"><small>Güncel değer</small><b>${anyVal?TL(cur,0):'–'}</b></div><div class="cell"><small>${anyVal?'Kâr / zarar':'Bu ay yatırılan'}</small><b class="${anyVal?(pl>=0?'up':'dn'):''}">${anyVal?(pl>0?'+':'')+TL(pl,0)+(T?' ('+(pl>=0?'+':'')+pct(pl/T)+')':''):TL(thisM,0)}</b></div></div></div>`;
+  h=invDuo(T,cur,pl,anyVal)+h;
   if(!all.length)return h+`<div class="empty">Henüz yatırım kaydı yok.<br>Yatırım ekle düğmesiyle altın, döviz, hisse gibi yatırımlarını gir. Kayıtlar Gider'de "Yatırım" kategorisinde de görünür.</div>`;
   h+=`<section><h2>Türlere göre</h2>${donut(types.map(k=>({v:by[k],c:INV_COL[k]})),'Toplam',TL(T,0))}<div class="invbox">${types.map(k=>{const v=invVal(k),d=v?v.v-by[k]:0;
     return `<button class="invrow" data-a="invval" data-k="${k}"><i class="dot" style="background:${INV_COL[k]}"></i><span><b>${k}</b><small>Yatırılan ${TL(by[k],0)} · ${pct(by[k]/T)}</small></span>
@@ -935,6 +936,13 @@ function viewInv(){
       <span><b>${esc(t.note||k)}</b><small><span class="t">${new Date(yy,mm-1,dd).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'})} · ${esc(who(t.who))}</span></small></span>
       <span class="am"><b>${TL(t.amount)}</b><small>${k}</small></span></button>`}).join('')}</div></section>`;
   return h;
+}
+
+function invDuo(T,cur,pl,anyVal){
+  if(!T)return duoHTML('idle','Biraz altın mı alsak? 🤔','duo-inv','hero');
+  if(!anyVal)return duoHTML('ok',`${TL(T,0)} yatırdık. Güncel değeri gir, kâra bakalım!`,'duo-inv','hero');
+  if(pl>=0)return duoHTML('happy',`Yatırımlar ${pct(pl/T)} kârda! Zengin oluyoruz 😎`,'duo-inv','hero');
+  return duoHTML('scared',`Eyvah, yatırımlar ${pct(-pl/T)} zararda! 📉`,'duo-inv');
 }
 function invValSheet(s){
   const v=invVal(s.k);
@@ -977,14 +985,18 @@ function duoPop(mood,msg,face){
   popT=setTimeout(()=>{h.classList.add('out');setTimeout(()=>h.remove(),320)},2600);
 }
 function duoTap(el){
-  const hug=el.querySelector('.pc.hug');if(hug){if(el.dataset.busy)return;el.dataset.busy='1';const bub=el.querySelector('.bub'),old=bub.textContent;hug.classList.add('sq');bub.textContent='Sımsıkı! 💛';setTimeout(()=>{hug.classList.remove('sq');bub.textContent=old;delete el.dataset.busy},1400);return}
-  const c=el.querySelector('.pc.c'),s2=el.querySelector('.pc.s');if(!c||el.dataset.busy)return;
+  if(el.dataset.busy)return;
+  let c=el.querySelector('.pc.c'),s2=el.querySelector('.pc.s');const hug=el.querySelector('.pc.hug');
+  if(hug){hug.style.display='none';el.insertAdjacentHTML('beforeend',`<img class="pc c tmp" src="${FACE.c('wink')}" alt=""><img class="pc s tmp" src="${FACE.s('wink')}" alt="">`);c=el.querySelector('.pc.c');s2=el.querySelector('.pc.s')}
+  if(!c||!s2)return;
   el.dataset.busy='1';const cScares=Math.random()<.5,a=cScares?c:s2,b=cScares?s2:c,bub=el.querySelector('.bub'),old=bub.textContent;
-  const aw=cScares?'c':'s',bw=cScares?'s':'c',as=a.src,bs=b.src;
+  const aw=cScares?'c':'s',bw=cScares?'s':'c',aSrc=a.src,bSrc=b.src;
   a.src=FACE[aw]('hero');a.classList.add('boo');
   setTimeout(()=>{b.src=FACE[bw]('surprised');b.classList.add('jmp');bub.textContent='Böö! 👻'},350);
   setTimeout(()=>{bub.textContent='Ayy, korktum!';a.src=FACE[aw]('wink')},1000);
-  setTimeout(()=>{a.classList.remove('boo');b.classList.remove('jmp');a.src=as;b.src=bs;bub.textContent=old;delete el.dataset.busy},2200);
+  setTimeout(()=>{a.classList.remove('boo');b.classList.remove('jmp');bub.textContent=old;
+    if(hug){el.querySelectorAll('.pc.tmp').forEach(x=>x.remove());hug.style.display=''}else{a.src=aSrc;b.src=bSrc}
+    delete el.dataset.busy},2200);
 }
 
 
