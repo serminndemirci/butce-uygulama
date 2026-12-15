@@ -348,15 +348,25 @@ nav button{font-size:10.5px}
 @keyframes xpop{50%{transform:translateY(-4px)}}
 @keyframes drop{0%{transform:translateY(0);opacity:1}100%{transform:translateY(26px);opacity:0}}
 @keyframes bob{50%{transform:translateY(-4px)}}
-@keyframes hugc{0%,100%{transform:translateX(26px) rotate(7deg)}50%{transform:translateX(26px) rotate(7deg) translateY(-6px)}}
-@keyframes hugs{0%,100%{transform:translateX(-26px) rotate(-7deg)}50%{transform:translateX(-26px) rotate(-7deg) translateY(-6px)}}
+@keyframes hop{0%,100%{transform:translateY(0) scaleY(1)}8%{transform:translateY(0) scaleY(.92)}30%{transform:translateY(-18px) scaleY(1.04) rotate(-3deg)}50%{transform:translateY(0) scaleY(.95)}58%{transform:translateY(0) scaleY(1)}}
+@keyframes bigheart{0%,100%{transform:translateX(-50%) scale(.85)}20%{transform:translateX(-50%) scale(1.15)}40%{transform:translateX(-50%) scale(.95)}}
+@keyframes coin{0%{transform:translateY(0) rotate(0);opacity:0}10%{opacity:1}100%{transform:translateY(120px) rotate(360deg);opacity:0}}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px) rotate(-1.5deg)}75%{transform:translateX(3px) rotate(1.5deg)}}
 @keyframes jumpscare{0%{transform:none}30%{transform:translateY(-34px) scale(1.06)}55%{transform:translateY(0)}70%{transform:translateY(-10px)}100%{transform:none}}
 @keyframes boo{0%{transform:none}35%{transform:translateX(var(--bx)) scale(1.12)}75%{transform:translateX(var(--bx)) scale(1.12)}100%{transform:none}}
 .duo.idle .pc.c,.duo.ok .pc.c{animation:bob 2.2s ease-in-out infinite}
 .duo.idle .pc.s,.duo.ok .pc.s{animation:bob 2.2s ease-in-out infinite .5s}
-.duo.happy .pc.c{animation:hugc 1.4s ease-in-out infinite}
-.duo.happy .pc.s{animation:hugs 1.4s ease-in-out infinite}
+.duo.happy .pc{transform-origin:50% 100%}
+.duo.happy .fx{z-index:1}
+.duo .pc.hug{left:calc(50% - 6px);height:140px;bottom:8px;transform-origin:50% 100%;animation:sway 2.4s ease-in-out infinite!important}
+.duo .pc.hug.sq{animation:squeeze .8s ease-in-out 1!important}
+@keyframes sway{0%,100%{transform:rotate(-2.5deg)}50%{transform:rotate(2.5deg) translateY(-3px)}}
+@keyframes squeeze{0%,100%{transform:none}30%{transform:scale(1.08,.94)}60%{transform:scale(.97,1.04) translateY(-6px)}}
+.duopop .duo .pc.hug{height:124px}
+.duo.happy .pc.c{animation:hop 1.1s ease-in-out infinite}
+.duo.happy .pc.s{animation:hop 1.1s ease-in-out infinite .55s}
+.duo .fx .bh{position:absolute;left:calc(50% + 128px);top:22px;width:30px;image-rendering:pixelated;animation:bigheart 1.1s ease-in-out infinite}
+.duo .fx .co{position:absolute;top:-14px;width:14px;height:14px;border-radius:50%;background:#F2B544;box-shadow:inset -3px -3px 0 #D9961B,0 0 0 2px #B87412;animation:coin 2.2s linear infinite}
 .duo.scared .pc{animation:shake .25s linear infinite}
 .duo.scared .pc.s{animation-delay:.1s}
 .duo .pc.boo{--bx:30px;animation:boo 1.4s ease-in-out 1!important;z-index:3}
@@ -370,6 +380,33 @@ nav button{font-size:10.5px}
 @keyframes dpin{from{transform:translate(-50%,40px) scale(.9);opacity:0}}
 @keyframes dpout{to{transform:translate(-50%,30px) scale(.95);opacity:0}}
 @media (prefers-reduced-motion:reduce){.duo .pc,.duo .fx *,.duopop{animation:none!important}}
+
+/* gelir/gider sahneleri */
+.duo.scene{height:156px}
+.duo .pc.pair{left:calc(50% - 24px);height:120px;bottom:10px;transform-origin:50% 100%;animation:bob 2.4s ease-in-out infinite}
+.duo .pc.pair.work{left:calc(50% - 4px)}
+.duo .pc.pair.hop{animation:hop .9s ease-in-out 1!important}
+.duo.broke .pc.pair{animation:shake .3s linear infinite}
+.duo .fx .up{position:absolute;bottom:40px;font:900 15px/1 ui-monospace,monospace;color:#1F8A5F;background:#DDF3E7;border:2px solid #1F8A5F;border-radius:4px;padding:2px 4px;animation:fly 2.6s ease-out infinite;opacity:0}
+@keyframes fly{0%{transform:translate(0,0) rotate(0);opacity:0}10%{opacity:1}100%{transform:translate(var(--dx),-120px) rotate(var(--r));opacity:0}}
+.duo.scene .fx{z-index:1}
+
+/* karşılaştırma: kim çok harcadı */
+.vs{display:flex;align-items:flex-end;justify-content:center;gap:2px;margin-top:22px}
+.vs .dwrap{width:170px;height:170px;margin:0 0 6px;flex:none}
+.vs .side{width:84px;text-align:center;position:relative;flex:none}
+.vs .side img{height:118px;width:auto;display:block;margin:0 auto;transform-origin:50% 100%}
+.vs .side b{display:block;font-size:13px;margin-top:4px}
+.vs .side small{display:block;font-size:12px;color:var(--mute);line-height:1.25}
+.vs .sad img{filter:saturate(.55) brightness(.97);animation:droop 2.6s ease-in-out infinite}
+.vs .glad img{animation:bob 1.8s ease-in-out infinite}
+@keyframes droop{50%{transform:rotate(-4deg) translateY(2px)}}
+.vs .cloud{position:absolute;top:-26px;left:50%;width:46px;height:18px;margin-left:-23px;background:#A3ADBB;border-radius:10px;box-shadow:-10px 4px 0 -2px #A3ADBB,10px 4px 0 -2px #A3ADBB}
+.vs .cloud i{position:absolute;top:16px;width:3px;height:8px;background:#6FB3E0;border-radius:2px;animation:rain .8s linear infinite}
+@keyframes rain{0%{transform:translateY(0);opacity:1}100%{transform:translateY(42px);opacity:0}}
+.vs .tag{display:inline-block;margin-top:3px;font-size:11px;font-weight:700;border-radius:8px;padding:1px 7px}
+.vs .sad .tag{background:#FDECE8;color:var(--exp)}.vs .glad .tag{background:#E7F6EF;color:var(--inc)}
+@media (prefers-reduced-motion:reduce){.vs .side img,.vs .cloud i{animation:none}}
 </style>
 </head>
 <body>
@@ -510,7 +547,7 @@ const whoSegs=w=>['p1','p2','sh'].map(k=>({n:who(k),v:w[k],c:WC[k]}));
 /* ---------- gelir / gider sayfaları ---------- */
 function viewMoney(type){
   const {y,m}=ym,isInc=type==='inc',arr=txs(type,y,m),T=sum(arr);
-  let h=`<div class="total ${type}"><p class="cap">Toplam ${isInc?'gelir':'gider'}</p><p class="big">${TL(T,0)}</p></div>`;
+  let h=`<div class="total ${type}"><p class="cap">Toplam ${isInc?'gelir':'gider'}</p><p class="big">${TL(T,0)}</p></div>`+sceneHTML(type);
   h+=`<div class="seg2"><button class="${sub[type]==='list'?'on':''}" data-a="sub" data-v="list">Liste</button><button class="${sub[type]==='chart'?'on':''}" data-a="sub" data-v="chart">Karşılaştırma</button></div>`;
   return h+(type==='exp'&&sub.exp==='list'?evCard()+catCards(arr):'')+(sub[type]==='list'?listMoney(type,arr,T):chartMoney(type,arr,T));
 }
@@ -532,7 +569,7 @@ function chartMoney(type,arr,T){
   const {y,m}=ym,isInc=type==='inc',w=byWho(arr);
   let h=`<section><h2>${MONTHS[m-1]} ayı: kişilere göre ${isInc?'gelir':'gider'}</h2>`;
   if(!T)h+=`<p class="muted">Bu ay için ${isInc?'gelir':'gider'} kaydı yok.</p>`;
-  else h+=donut(whoSegs(w),'Toplam',TL(T,0))+legend(whoSegs(w),T);
+  else h+=(isInc?donut(whoSegs(w),'Toplam',TL(T,0)):vsDonut(w,T))+legend(whoSegs(w),T);
   h+='</section>';
   const data=MONTHS.map((_,i)=>{const x=byWho(txs(type,y,i+1));return{segs:['p1','p2','sh'].map(k=>({v:x[k],c:WC[k]})),w:x}});
   const si=pick[type]==null?m-1:pick[type],d=data[si],dt=d.w.p1+d.w.p2+d.w.sh;
@@ -911,9 +948,9 @@ function invValSheet(s){
 const DUO_IMG={h:'img/heart.png'};
 const FACE={c:f=>`img/canberk_${f}.png`,s:f=>`img/sermin_${f}.png`};
 const MOOD_FACE={happy:'excited',ok:'wink',idle:'hero',scared:'surprised'};
-['wink','excited','hero','surprised'].forEach(f=>{new Image().src=FACE.c(f);new Image().src=FACE.s(f)});
+['wink','excited','hero','surprised'].forEach(f=>{new Image().src=FACE.c(f);new Image().src=FACE.s(f)});new Image().src='img/hug.png';new Image().src='img/shop.png';new Image().src='img/work.png';
 function duoFx(mood){
-  if(mood==='happy')return [50,66,82,58,74].map((l,i)=>`<img class="h" src="${DUO_IMG.h}" alt="" style="left:${l}%;animation-delay:${i*.45}s">`).join('');
+  if(mood==='happy')return `<img class="bh" src="${DUO_IMG.h}" alt="">`+[46,58,70,82,92,52,76].map((l,i)=>`<span class="co" style="left:${l}%;animation-delay:${(i*.33).toFixed(2)}s"></span>`).join('');
   if(mood==='ok')return `<img class="h" src="${DUO_IMG.h}" alt="" style="left:72%">`;
   if(mood==='scared')return `<span class="x" style="left:calc(50% + 14px);top:12px">!</span><span class="x" style="left:calc(50% + 112px);top:12px;animation-delay:.3s">!</span><span class="d" style="left:calc(50% + 60px);top:50px"></span><span class="d" style="left:calc(50% + 150px);top:48px;animation-delay:.5s"></span>`;
   return '';
@@ -922,7 +959,7 @@ function duoHTML(mood,msg,id,face){
   const fc=face||MOOD_FACE[mood]||'wink';
   return `<div class="duo ${mood}"${id?` id="${id}" data-a="duotap"`:''} role="img" aria-label="${esc(S.settings.p1)} ve ${esc(S.settings.p2)}: ${esc(msg)}">
     <div class="bub">${esc(msg)}</div>
-    <img class="pc c" src="${FACE.c(fc)}" alt=""><img class="pc s" src="${FACE.s(fc)}" alt="">
+    ${mood==='happy'&&!face?`<img class="pc hug" src="img/hug.png" alt="">`:`<img class="pc c" src="${FACE.c(fc)}" alt=""><img class="pc s" src="${FACE.s(fc)}" alt="">`}
     <div class="fx">${duoFx(mood)}</div></div>`;
 }
 function duoMood(I,E,period){
@@ -940,6 +977,7 @@ function duoPop(mood,msg,face){
   popT=setTimeout(()=>{h.classList.add('out');setTimeout(()=>h.remove(),320)},2600);
 }
 function duoTap(el){
+  const hug=el.querySelector('.pc.hug');if(hug){if(el.dataset.busy)return;el.dataset.busy='1';const bub=el.querySelector('.bub'),old=bub.textContent;hug.classList.add('sq');bub.textContent='Sımsıkı! 💛';setTimeout(()=>{hug.classList.remove('sq');bub.textContent=old;delete el.dataset.busy},1400);return}
   const c=el.querySelector('.pc.c'),s2=el.querySelector('.pc.s');if(!c||el.dataset.busy)return;
   el.dataset.busy='1';const cScares=Math.random()<.5,a=cScares?c:s2,b=cScares?s2:c,bub=el.querySelector('.bub'),old=bub.textContent;
   const aw=cScares?'c':'s',bw=cScares?'s':'c',as=a.src,bs=b.src;
@@ -947,6 +985,55 @@ function duoTap(el){
   setTimeout(()=>{b.src=FACE[bw]('surprised');b.classList.add('jmp');bub.textContent='Böö! 👻'},350);
   setTimeout(()=>{bub.textContent='Ayy, korktum!';a.src=FACE[aw]('wink')},1000);
   setTimeout(()=>{a.classList.remove('boo');b.classList.remove('jmp');a.src=as;b.src=bs;bub.textContent=old;delete el.dataset.busy},2200);
+}
+
+
+/* ---------- gelir / gider sahneleri ---------- */
+const SCN={};
+function topWho(arr){const w=byWho(arr);const k=w.p1===w.p2?null:(w.p1>w.p2?'p1':'p2');return k&&(w.p1+w.p2)>0?k:null}
+function sceneMsgs(type){
+  const {y,m}=ym,I=sum(txs('inc',y,m)),E=sum(txs('exp',y,m)),out=[];
+  if(type==='exp'){
+    const arr=txs('exp',y,m);
+    if(!E)return{mood:'idle',msgs:['Bu ay daha hiç harcamadık. Cüzdan mutlu!','Poşetler boş, cüzdan dolu 😌']};
+    if(I>0&&E>I)out.push('Poşetler ağır, cüzdan hafif! 😱');
+    out.push(`Bu ay ${TL(E,0)} harcadık.`);
+    const cs=catSegs(arr,'e');if(cs.length)out.push(`Bu ay en çok "${cs[0].n}" kazandı: ${TL(cs[0].v,0)}`);
+    const tw=topWho(arr);if(tw)out.push(`Bu ay en çok ${who(tw)} harcadı 👀`);
+    out.push('Sadece bakıyorduk, nasıl oldu bu? 😅','İndirim vardı, kaçırmak olmazdı!','Bir poşet daha sığar mı?');
+    return{mood:I>0&&E>I?'broke':'spend',msgs:out};
+  }
+  if(!I)return{mood:'idle',msgs:['Maaş günü ne zaman ya? ☕','Kahve var, maaş yok... henüz.']};
+  out.push(`Çok çalıştık, ${TL(I,0)} kazandık!`);
+  const tw=topWho(txs('inc',y,m));if(tw)out.push(`Bu ay ${who(tw)} biraz daha çok kazandı 💪`);
+  out.push('Kahve bitti, mesai bitmedi ☕','Patron, zam ne zaman? 😄','Mesai bitti, para yattı! 🎉');
+  return{mood:'earn',msgs:out};
+}
+function sceneHTML(type){
+  const {mood,msgs}=sceneMsgs(type),id='scn-'+type;SCN[id]={msgs,i:0};
+  let fx='';
+  if(type==='exp'&&mood!=='idle')fx=[[38,-40,-20],[58,30,15],[72,-10,25],[86,40,-15]].map(([l,dx,r],i)=>`<span class="up" style="left:${l}%;--dx:${dx}px;--r:${r}deg;animation-delay:${(i*.6).toFixed(1)}s">₺</span>`).join('');
+  if(type==='inc'&&mood==='earn')fx=[44,56,68,80,92,62].map((l,i)=>`<span class="co" style="left:${l}%;animation-delay:${(i*.4).toFixed(1)}s"></span>`).join('');
+  return `<div class="duo scene ${mood}" id="${id}" data-a="scenetap" role="img" aria-label="${esc(msgs[0])}">
+    <div class="bub">${esc(msgs[0])}</div><img class="pc pair ${type==='exp'?'shop':'work'}" src="img/${type==='exp'?'shop':'work'}.png" alt="">
+    <div class="fx">${fx}</div></div>`;
+}
+function sceneTap(el){
+  const st=SCN[el.id];if(!st)return;st.i=(st.i+1)%st.msgs.length;
+  el.querySelector('.bub').textContent=st.msgs[st.i];
+  const p=el.querySelector('.pc.pair');p.classList.remove('hop');void p.offsetWidth;p.classList.add('hop');
+}
+
+
+/* ---------- karşılaştırma: kim çok harcadı ---------- */
+function vsDonut(w,T){
+  const more=w.p1===w.p2?null:(w.p1>w.p2?'p1':'p2');
+  const side=(k,f)=>{
+    const sad=more===k,glad=more&&more!==k,face=sad?'surprised':glad?'excited':'wink';
+    const rain=sad?`<span class="cloud">${[8,18,28,38].map((l,i)=>`<i style="left:${l}px;animation-delay:${(i*.2).toFixed(1)}s"></i>`).join('')}</span>`:'';
+    return `<div class="side ${sad?'sad':glad?'glad':''}">${rain}<img src="${FACE[f](face)}" alt="${esc(who(k))}"><b>${esc(who(k))}</b><small>${TL(w[k],0)}</small>${sad?'<span class="tag">Çok harcadım 😢</span>':glad?'<span class="tag">Tasarrufçu 😎</span>':''}</div>`;
+  };
+  return `<div class="vs">${side('p1','c')}${donut(whoSegs(w),'Toplam',TL(T,0))}${side('p2','s')}</div>`;
 }
 
 /* ---------- oyun: 2048 ---------- */
@@ -1254,6 +1341,7 @@ const act={
   gnew(){if(G&&G.s>0&&!G.over&&!confirm('Yeni oyun başlasın mı? Bu oyundaki puanın kaybolur.'))return;gNew();drawGame()},
   gkeep(){G.keep=true;gSave();drawGame()},
   duotap(el){duoTap(el)},
+  scenetap(el){sceneTap(el)},
   catopen(el){sheet={kind:'cat',cat:el.dataset.c};drawSheet()},
   catadd(el){const c=el.dataset.c;openSheet('exp',null);sheet.cat=c;drawSheet();setTimeout(()=>{const a=$('#f-amt');a&&a.focus()},60)},
   evopen(){sheet={kind:'ev'};drawSheet()},
