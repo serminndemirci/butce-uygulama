@@ -410,6 +410,16 @@ nav button{font-size:10.5px}
 .uchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .uchip{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:5px 10px;font-weight:800;font-size:16px}
 .uchip .dot{width:9px;height:9px}
+.invtop{display:block;width:calc(100% - 32px);text-align:left;font:inherit;color:inherit}
+.acards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.acard{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:14px;text-align:left;background:var(--card);border-radius:18px;box-shadow:var(--sh1);border-top:4px solid var(--c);min-width:0}
+.acard .at{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acard .at .dot{width:9px;height:9px;flex:none}
+.acard .aq{font-size:15px;font-weight:800;color:var(--ink)}
+.acard .av{font-size:20px;font-weight:800;margin-top:4px}
+.acard .ad{font-size:13px;font-weight:700;color:var(--mute)}
+.acard .ad.up{color:var(--inc)}.acard .ad.dn{color:var(--exp)}
+.acard .ap{font-size:11.5px;color:var(--mute);margin-top:2px}
 </style>
 </head>
 <body>
@@ -463,7 +473,7 @@ function cleanLoan(l){
   if(!(mon>0)||!(n>=1&&n<=600)||!/^\d{4}-\d{2}-\d{2}$/.test(l.first||''))return null;
   return{id:String(l.id||uid()).slice(0,40),name:String(l.name||'Kredi').slice(0,40),bank:String(l.bank||'').slice(0,40),
     who:['p1','p2','sh'].includes(l.who)?l.who:'sh',pr:Math.max(0,Math.round(Number(l.pr)*100)/100||0),mon,n,first:l.first,
-    pre:Math.min(n,Math.max(0,Math.round(Number(l.pre))||0)),pay:String(l.pay||'').slice(0,40),updated:Number(l.updated)||0,deleted:!!l.deleted};
+    pre:Math.min(n,Math.max(0,Math.round(Number(l.pre))||0)),pay:String(l.pay||'').slice(0,40),kind:l.kind==='tk'?'tk':'loan',cat:String(l.cat||'').slice(0,40),updated:Number(l.updated)||0,deleted:!!l.deleted};
 }
 function cleanTx(t){
   if(!t||typeof t!=='object')return null;
@@ -644,7 +654,8 @@ function viewSum(){
 /* ---------- krediler ---------- */
 const LOAN_CAT='Kredi / Borç Taksiti';
 const CHK='<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-const loans=()=>S.settings.loans.filter(l=>!l.deleted);
+const loans=()=>S.settings.loans.filter(l=>!l.deleted&&l.kind!=='tk');
+const tks=()=>S.settings.loans.filter(l=>!l.deleted&&l.kind==='tk');
 const loanById=id=>S.settings.loans.find(l=>l.id===id);
 function dueDate(l,k){
   const [y,m,d]=l.first.split('-').map(Number),t=new Date(y,m-1+k,1);
@@ -676,7 +687,7 @@ function instRow(l,k,P,late){
 }
 function viewLoan(){
   const L=loans(),P=paidSet();
-  if(!L.length)return `<div class="empty">Henüz kredi eklenmedi.<br>Kredi ekle düğmesiyle ilk kredini gir. Taksitleri, kalan borcu ve bitiş tarihini burada izlersin.</div>`;
+  if(!L.length)return tkCard(P)+`<div class="empty">Henüz kredi eklenmedi.<br>Kredi ekle düğmesiyle ilk kredini gir. Taksitleri, kalan borcu ve bitiş tarihini burada izlersin.</div>`;
   const today=new Date(now.getFullYear(),now.getMonth(),now.getDate()),cy=now.getFullYear(),cm=now.getMonth();
   let rem=0;const tm=[],late=[];
   L.forEach(l=>{for(let k=0;k<l.n;k++){const paid=isPaid(l,k,P),d=dueDate(l,k);if(!paid)rem+=l.mon;
@@ -684,6 +695,7 @@ function viewLoan(){
   const tmTot=tm.reduce((s,x)=>s+x.l.mon,0),tmPaid=tm.filter(x=>x.paid).reduce((s,x)=>s+x.l.mon,0);
   let h=`<div class="trio"><div class="diff"><small>Kalan toplam borç</small><b>${TL(rem,0)}</b></div>
     <div class="two"><div class="cell"><small>Bu ay ödenecek</small><b class="e">${TL(tmTot-tmPaid,0)}</b></div><div class="cell"><small>Bu ay ödenen</small><b class="i">${TL(tmPaid,0)}</b></div></div></div>`;
+  h+=tkCard(P);
   const byD=(a,b)=>a.d-b.d;
   if(late.length)h+=`<section><h2>Gecikmiş taksitler</h2><div class="rows" style="margin:0">${late.sort(byD).map(x=>instRow(x.l,x.k,P,true)).join('')}</div></section>`;
   h+=`<section><h2>${MONTHS[cm]} taksitleri</h2>`+(tm.length?`<div class="rows" style="margin:0">${tm.sort(byD).map(x=>instRow(x.l,x.k,P,false)).join('')}</div>`:'<p class="muted">Bu ay ödenecek taksit yok.</p>')+'</section>';
@@ -703,14 +715,14 @@ function togglePay(id,k){
   let undo;
   if(t&&!t.deleted){t.deleted=true;t.updated=ts;undo=()=>{t.deleted=false;t.updated=Date.now()};toast(`${k+1}. taksit ödenmedi olarak işaretlendi`,'Geri al',()=>{undo();save();schedSync();refresh()})}
   else{
-    const rec={id:tid,type:'exp',date:ymd(dueDate(l,k)),who:l.who,cat:LOAN_CAT,note:`${l.name} ${k+1}/${l.n}`.slice(0,80),pay:l.pay||S.settings.pays[0],amount:l.mon,updated:ts,deleted:false};
+    const rec={id:tid,type:'exp',date:ymd(dueDate(l,k)),who:l.who,cat:l.kind==='tk'?(l.cat||'Diğer'):LOAN_CAT,note:`${l.name} ${k+1}/${l.n}${l.kind==='tk'?'. taksit':''}`.slice(0,80),pay:l.pay||S.settings.pays[0],amount:l.mon,updated:ts,deleted:false};
     if(t)Object.assign(t,rec);else S.tx.push(rec);
     toast(`Ödendi. ${TL(l.mon)} gider olarak eklendi.`,'Geri al',()=>{const x=S.tx.find(y=>y.id===tid);if(x){x.deleted=true;x.updated=Date.now()}save();schedSync();refresh()});
-    if(loanStat(l,paidSet()).left===0)setTimeout(()=>duoPop('happy',`${l.name} bitti! Borç yok!`),50);
+    if(loanStat(l,paidSet()).left===0)setTimeout(()=>duoPop('happy',l.kind==='tk'?`${l.name} taksitleri bitti!`:`${l.name} bitti! Borç yok!`),50);
   }
   save();schedSync();refresh();
 }
-function refresh(){render(true);if(sheet&&sheet.kind==='lndet')drawSheet()}
+function refresh(){render(true);if(sheet&&(sheet.kind==='lndet'||sheet.kind==='tk'))drawSheet()}
 function loanDetail(l){
   const P=paidSet(),s=loanStat(l,P),r=effRate(l.pr,l.mon,l.n);
   let rows='';for(let k=0;k<l.n;k++)rows+=instRow(l,k,P,false);
@@ -718,30 +730,33 @@ function loanDetail(l){
     <div class="kv">
       <div><small>Aylık taksit</small><b>${TL(l.mon)}</b></div>
       <div><small>Kalan borç</small><b>${TL(s.rem,0)}</b></div>
-      <div><small>Çekilen tutar</small><b>${l.pr?TL(l.pr,0):'–'}</b></div>
+      ${l.kind==='tk'?`<div><small>Toplam tutar</small><b>${TL(s.total,0)}</b></div><div><small>Kategori</small><b>${esc(l.cat||'Diğer')}</b></div>`:`<div><small>Çekilen tutar</small><b>${l.pr?TL(l.pr,0):'–'}</b></div>
       <div><small>Toplam geri ödeme</small><b>${TL(s.total,0)}</b></div>
       <div><small>Faiz maliyeti</small><b>${s.interest!=null?TL(s.interest,0):'–'}</b></div>
-      <div><small>Aylık faiz (efektif)</small><b>${l.pr&&r>0?'%'+(r*100).toLocaleString('tr-TR',{maximumFractionDigits:2}):'–'}</b></div>
+      <div><small>Aylık faiz (efektif)</small><b>${l.pr&&r>0?'%'+(r*100).toLocaleString('tr-TR',{maximumFractionDigits:2}):'–'}</b></div>`}
       <div><small>Ödenen</small><b>${s.paid}/${l.n} taksit</b></div>
       <div><small>Bitiş</small><b>${mY(s.end)}</b></div>
     </div>
-    <p class="note">Taksiti ödendi olarak işaretleyince Gider'e "${LOAN_CAT}" kaydı eklenir.</p>
+    <p class="note">Taksiti ödendi olarak işaretleyince Gider'e "${l.kind==='tk'?esc(l.cat||'Diğer'):LOAN_CAT}" kaydı eklenir.</p>
     <div class="rows">${rows}</div>
-    <div class="acts"><button class="btn ghost danger" data-a="lndel">Sil</button><button class="btn ghost" data-a="lnedit">Düzenle</button><button class="btn" data-a="closeSheet">Kapat</button></div>`;
+    <div class="acts"><button class="btn ghost danger" data-a="lndel">Sil</button><button class="btn ghost" data-a="lnedit">Düzenle</button>${l.kind==='tk'?'<button class="btn" data-a="tkopen">Geri</button>':'<button class="btn" data-a="closeSheet">Kapat</button>'}</div>`;
 }
 function autoPre(first,n){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(first)||!(n>0))return 0;
   const t=ymd(now),l={first};let c=0;while(c<n&&ymd(dueDate(l,c))<t)c++;return c;
 }
-function openLoan(id){
+function openLoan(id,tk){
   const l=id?loanById(id):null;
-  sheet=l?{kind:'loan',id:l.id,name:l.name,bank:l.bank,who:l.who,pr:l.pr?String(l.pr).replace('.',','):'',mon:String(l.mon).replace('.',','),n:String(l.n),first:l.first,pre:String(l.pre),pay:l.pay||S.settings.pays[0],preTouched:true}
-    :{kind:'loan',id:null,name:'',bank:'',who:D.me,pr:'',mon:'',n:'',first:ymd(now),pre:'0',pay:S.settings.pays.includes('Havale / EFT')?'Havale / EFT':S.settings.pays[0],preTouched:false};
+  const kc=S.settings.pays.includes('Kredi Kartı')?'Kredi Kartı':S.settings.pays[0];
+  sheet=l?{kind:'loan',tk:l.kind==='tk',cat:l.cat||'Diğer',id:l.id,name:l.name,bank:l.bank,who:l.who,pr:l.pr?String(l.pr).replace('.',','):'',mon:String(l.mon).replace('.',','),n:String(l.n),first:l.first,pre:String(l.pre),pay:l.pay||S.settings.pays[0],preTouched:true}
+    :{kind:'loan',tk:!!tk,cat:tk?(S.settings.expCats.includes('Ev & Eşya')?'Ev & Eşya':'Diğer'):'',id:null,name:'',bank:'',who:D.me,pr:'',mon:'',n:'',first:ymd(now),pre:'0',pay:tk?kc:(S.settings.pays.includes('Havale / EFT')?'Havale / EFT':S.settings.pays[0]),preTouched:false};
   drawSheet();
   if(!l)setTimeout(()=>{const a=$('#ln-name');a&&a.focus()},60);
 }
 function loanPrev(){
-  const s=sheet,mon=parseAmt(s.mon),n=Math.round(Number(s.n)),pr=parseAmt(s.pr);
+  const s=sheet,n=Math.round(Number(s.n)),pr=parseAmt(s.pr),mon=s.tk&&!String(s.mon).trim()&&pr>0&&n>=1?pr/n:parseAmt(s.mon);
+  if(s.tk){if(!(mon>0)||!(n>=1)||!/^\d{4}-\d{2}-\d{2}$/.test(s.first))return '<span>Toplam tutar, taksit sayısı ve ilk taksit tarihini girince özet burada görünür.</span>';
+    return `<div><span>Aylık taksit</span><b>${TL(mon)}</b></div><div><span>Toplam</span><b>${TL(mon*n,0)}</b></div><div><span>Son taksit</span><b>${mY(dueDate({first:s.first},n-1))}</b></div>`}
   if(!(mon>0)||!(n>=1)||!/^\d{4}-\d{2}-\d{2}$/.test(s.first))return '<span>Taksit tutarı, sayısı ve ilk taksit tarihini girince özet burada görünür.</span>';
   const tot=mon*n,end=dueDate({first:s.first},n-1),r=pr>0?effRate(pr,mon,n):0;
   return `<div><span>Toplam geri ödeme</span><b>${TL(tot,0)}</b></div>`+
@@ -750,10 +765,29 @@ function loanPrev(){
 }
 function readLoanForm(){
   if(!sheet||sheet.kind!=='loan')return;
-  [['name','ln-name'],['bank','ln-bank'],['pr','ln-pr'],['mon','ln-mon'],['n','ln-n'],['first','ln-first'],['pre','ln-pre'],['pay','ln-pay']].forEach(([k,id])=>{const e=$('#'+id);if(e)sheet[k]=e.value});
+  [['name','ln-name'],['bank','ln-bank'],['pr','ln-pr'],['mon','ln-mon'],['n','ln-n'],['first','ln-first'],['pre','ln-pre'],['pay','ln-pay'],['cat','ln-cat']].forEach(([k,id])=>{const e=$('#'+id);if(e)sheet[k]=e.value});
 }
 function loanForm(s){
   const pays=withCur(S.settings.pays,s.pay);
+  if(s.tk){const cats=withCur(S.settings.expCats,s.cat);
+    return `<h3>${s.id?'Taksitli alışverişi düzenle':'Taksitli alışveriş ekle'}</h3>
+    <label class="field" style="margin-top:12px"><span>Ne aldınız?</span><input type="text" id="ln-name" maxlength="40" placeholder="Örn. Buzdolabı" value="${esc(s.name)}"></label>
+    <div class="two-f">
+      <label class="field"><span>Kart / mağaza</span><input type="text" id="ln-bank" maxlength="40" placeholder="İsteğe bağlı" value="${esc(s.bank)}"></label>
+      <label class="field"><span>Kategori</span><select id="ln-cat">${cats.map(c=>`<option ${c===s.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
+    </div>
+    <div class="field"><span>Kim aldı</span><div class="seg">${['p1','p2','sh'].map(k=>`<button class="w-${k} ${s.who===k?'on':''}" data-a="lnwho" data-v="${k}">${esc(who(k))}</button>`).join('')}</div></div>
+    <div class="two-f">
+      <label class="field"><span>Toplam tutar (₺)</span><input type="text" id="ln-pr" inputmode="decimal" placeholder="0" value="${esc(s.pr)}"></label>
+      <label class="field"><span>Taksit sayısı</span><input type="text" id="ln-n" inputmode="numeric" placeholder="Örn. 6" value="${esc(s.n)}"></label>
+      <label class="field"><span>Aylık taksit (₺)</span><input type="text" id="ln-mon" inputmode="decimal" placeholder="Otomatik" value="${esc(s.mon)}"></label>
+      <label class="field"><span>İlk taksit tarihi</span><input type="date" id="ln-first" value="${esc(s.first)}"></label>
+    </div>
+    <p class="note" style="margin:-6px 0 12px">Aylık taksiti boş bırakırsan toplam tutar taksit sayısına bölünür. Vade farkı varsa ekstredeki taksit tutarını yaz.</p>
+    <label class="field"><span>Önceden ödenmiş taksit sayısı</span><input type="text" id="ln-pre" inputmode="numeric" value="${esc(s.pre)}"></label>
+    <label class="field"><span>Ödeme yöntemi</span><select id="ln-pay">${pays.map(c=>`<option ${c===s.pay?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
+    <div class="prev" id="ln-prev">${loanPrev()}</div>
+    <div class="acts"><button class="btn ghost" data-a="lnback">Vazgeç</button><button class="btn" data-a="lnsave">Kaydet</button></div>`}
   return `<h3>${s.id?'Krediyi düzenle':'Kredi ekle'}</h3>
     <label class="field" style="margin-top:12px"><span>Kredi adı</span><input type="text" id="ln-name" maxlength="40" placeholder="Örn. Taşıt kredisi" value="${esc(s.name)}"></label>
     <label class="field"><span>Banka</span><input type="text" id="ln-bank" maxlength="40" placeholder="İsteğe bağlı" value="${esc(s.bank)}"></label>
@@ -772,32 +806,63 @@ function loanForm(s){
 }
 function saveLoan(){
   readLoanForm();const s=sheet;
-  const name=s.name.trim(),mon=parseAmt(s.mon),n=Math.round(Number(String(s.n).trim())),pr=s.pr.trim()?parseAmt(s.pr):0,pre=Math.round(Number(String(s.pre).trim()||0));
-  if(!name){toast('Krediye bir ad ver.');$('#ln-name').focus();return}
+  const n=Math.round(Number(String(s.n).trim())),pr=s.pr.trim()?parseAmt(s.pr):0,pre=Math.round(Number(String(s.pre).trim()||0));
+  const name=s.name.trim(),mon=s.tk&&!String(s.mon).trim()&&pr>0&&n>=1?Math.round(pr/n*100)/100:parseAmt(s.mon);
+  if(!name){toast(s.tk?'Ne aldığınızı yaz.':'Krediye bir ad ver.');$('#ln-name').focus();return}
+  if(s.tk&&!(pr>0)&&!(mon>0)){toast('Toplam tutarı gir.');$('#ln-pr').focus();return}
   if(!(mon>0)){toast('Aylık taksit tutarını gir.');$('#ln-mon').focus();return}
   if(!(n>=1&&n<=600)){toast('Taksit sayısı 1 ile 600 arasında olmalı.');$('#ln-n').focus();return}
   if(!/^\d{4}-\d{2}-\d{2}$/.test(s.first)){toast('İlk taksit tarihini seç.');return}
   if(isNaN(pr)||pr<0){toast('Çekilen tutar geçerli değil.');return}
   if(!(pre>=0&&pre<=n)){toast('Önceden ödenmiş taksit sayısı 0 ile '+n+' arasında olmalı.');return}
-  const ts=Date.now(),rec=cleanLoan({id:s.id||uid(),name,bank:s.bank.trim(),who:s.who,pr,mon,n,first:s.first,pre,pay:s.pay,updated:ts,deleted:false});
+  const ts=Date.now(),rec=cleanLoan({id:s.id||uid(),name,bank:s.bank.trim(),who:s.who,pr,mon,n,first:s.first,pre,pay:s.pay,kind:s.tk?'tk':'loan',cat:s.cat,updated:ts,deleted:false});
   const i=S.settings.loans.findIndex(x=>x.id===rec.id);
   if(i>=0){
     S.settings.loans[i]=rec;
     S.tx.forEach(t=>{const m=t.id.match(/^ln-(.+)-(\d+)$/);if(!t.deleted&&m&&m[1]===rec.id){const k=+m[2];
-      if(k>=rec.n){t.deleted=true}else{t.date=ymd(dueDate(rec,k));t.who=rec.who;t.note=`${rec.name} ${k+1}/${rec.n}`.slice(0,80)}t.updated=ts}});
+      if(k>=rec.n){t.deleted=true}else{t.date=ymd(dueDate(rec,k));t.who=rec.who;t.note=`${rec.name} ${k+1}/${rec.n}${rec.kind==='tk'?'. taksit':''}`.slice(0,80);if(rec.kind==='tk')t.cat=rec.cat||'Diğer'}t.updated=ts}});
     save();
   }else S.settings.loans.push(rec);
   touchSettings();
-  sheet=s.id?{kind:'lndet',id:rec.id}:null;drawSheet();render(true);toast('Kredi kaydedildi');
+  sheet=s.id?{kind:'lndet',id:rec.id}:s.tk?{kind:'tk'}:null;drawSheet();render(true);toast(s.tk?'Taksitli alışveriş kaydedildi':'Kredi kaydedildi');
 }
 function delLoan(id){
   const l=loanById(id);if(!l)return;
   if(!confirm(`"${l.name}" silinsin mi? Ödendi olarak işaretlediğin taksitler gider kaydı olarak kalır.`))return;
-  l.deleted=true;l.updated=Date.now();touchSettings();sheet=null;drawSheet();render(true);
-  toast('Kredi silindi','Geri al',()=>{l.deleted=false;l.updated=Date.now();touchSettings();render(true)});
+  l.deleted=true;l.updated=Date.now();touchSettings();sheet=l.kind==='tk'?{kind:'tk'}:null;drawSheet();render(true);
+  toast(l.kind==='tk'?'Silindi':'Kredi silindi','Geri al',()=>{l.deleted=false;l.updated=Date.now();touchSettings();render(true)});
 }
 
 
+
+
+/* ---------- taksitli alışverişler ---------- */
+const BAG='<svg viewBox="0 0 24 24" style="stroke:#5A3D8F"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>';
+function tkMonth(P){
+  const cy=now.getFullYear(),cm=now.getMonth(),today=new Date(cy,cm,now.getDate()),tm=[],late=[];let rem=0;
+  tks().forEach(l=>{for(let k=0;k<l.n;k++){const paid=isPaid(l,k,P),d=dueDate(l,k);if(!paid)rem+=l.mon;
+    if(d.getFullYear()===cy&&d.getMonth()===cm)tm.push({l,k,d,paid});else if(d<today&&!paid)late.push({l,k,d})}});
+  return{tm,late,rem};
+}
+function tkCard(P){
+  const T=tks(),{tm,late,rem}=tkMonth(P),due=tm.filter(x=>!x.paid).reduce((s,x)=>s+x.l.mon,0),active=T.filter(l=>loanStat(l,P).left>0).length;
+  const pill=late.length?`<span class="pill w">${late.length} gecikti</span>`:tm.length&&!due?'<span class="pill">Bu ay ödendi</span>':'';
+  return `<button class="evcard" data-a="tkopen"><span class="ei" style="background:#E8E3F5">${BAG}</span><span><b>Taksitli alışverişler</b><small>${T.length?`${active} devam eden · bu ay ${TL(due,0)} · kalan ${TL(rem,0)}`:'Kartla taksitli aldıklarınız'}</small></span>${pill}<span class="go">›</span></button>`;
+}
+function tkSheet(){
+  const P=paidSet(),T=tks(),{tm,late,rem}=tkMonth(P),byD=(a,b)=>a.d-b.d,cm=now.getMonth();
+  let h=`<h3>Taksitli alışverişler</h3><p class="note" style="margin:0">Kalan toplam ${TL(rem,0)}. Taksiti işaretleyince ürünün kategorisinde gider olarak eklenir.</p>`;
+  if(late.length)h+=`<p class="listh" style="margin:16px 0 0">Gecikmiş</p><div class="rows">${late.sort(byD).map(x=>instRow(x.l,x.k,P,true)).join('')}</div>`;
+  h+=`<p class="listh" style="margin:16px 0 0">${MONTHS[cm]} taksitleri</p>`+(tm.length?`<div class="rows">${tm.sort(byD).map(x=>instRow(x.l,x.k,P,false)).join('')}</div>`:'<p class="muted" style="margin-top:8px">Bu ay taksit yok.</p>');
+  if(T.length)h+=`<p class="listh" style="margin:16px 0 10px">Alışverişler</p>`+T.slice().sort((a,b)=>loanStat(a,P).end-loanStat(b,P).end).map(l=>{const st=loanStat(l,P),fin=st.left===0;
+    return `<button class="lcard" data-a="lnopen" data-id="${esc(l.id)}"><div class="lh"><b>${esc(l.name)}${fin?'<span class="done">Bitti</span>':''}</b><span>${TL(l.mon)}/ay</span></div>
+      <small>${l.bank?esc(l.bank)+' · ':''}${esc(l.cat||'Diğer')} · ${esc(who(l.who))}</small>
+      <div class="lbar"><i style="width:${st.paid/l.n*100}%"></i></div>
+      <div class="lf"><span><b>${st.paid}/${l.n}</b> taksit</span><span>Kalan <b>${TL(st.rem,0)}</b></span></div>
+      <div class="lf"><span>Son taksit: <b>${mY(st.end)}</b></span><span>${fin?'Tamamlandı':st.left+' taksit kaldı'}</span></div></button>`}).join('');
+  h+=`<button class="addln" data-a="tknew">+ Taksitli alışveriş ekle</button><div class="acts"><button class="btn" data-a="closeSheet">Kapat</button></div>`;
+  return h;
+}
 
 /* ---------- ev ödemeleri ---------- */
 const HOME='<svg viewBox="0 0 24 24"><path d="M3.5 11L12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/></svg>';
@@ -952,19 +1017,30 @@ function viewInv(){
   const cur=rows.reduce((x,r)=>x+r.val,0),pl=cur-T,anyVal=rows.some(r=>r.known);
   const unitChips=rows.map(r=>{const lbl=r.lump?`${r.t} ${TL(r.cost,0)}`:r.t==='Altın'?`${fmtQ(r.q)} ${r.u.startsWith('gram')?r.u.replace('gram','gram altın'):r.u}`:r.t==='Döviz'?`${fmtQ(r.q)} ${r.u}`:r.c?`${fmtQ(r.q)} ${r.u==='adet'?'':r.u+' '}${r.c}`:`${fmtQ(r.q)} ${r.u}`;
     return `<span class="uchip"><i class="dot" style="background:${INV_COL[r.t]}"></i>${esc(lbl.replace(/\s+/g,' '))}</span>`}).join('');
-  let h=`<div class="trio"><div class="diff"><small>Varlıklarımız</small>${rows.length?`<div class="uchips">${unitChips}</div>`:'<b>–</b>'}<small style="margin-top:8px">Yatırılan: ${TL(T,0)}${thisM?' · bu ay '+TL(thisM,0):''}</small></div>
-    <div class="two"><div class="cell"><small>Güncel değer</small><b>${anyVal?TL(cur,0):'–'}</b></div><div class="cell"><small>Kâr / zarar</small><b class="${anyVal?(pl>=0?'up':'dn'):''}">${anyVal?(pl>0?'+':'')+TL(pl,0)+(T?' ('+(pl>=0?'+':'')+pct(pl/T)+')':''):'–'}</b></div></div></div>`;
+  const plTxt=anyVal?(pl>0?'+':'')+TL(pl,0)+(T?' ('+(pl>=0?'+':'')+pct(pl/T)+')':''):'–',plCls=anyVal?(pl>=0?'up':'dn'):'';
+  const tlMode=!!D.invTL&&rows.length;
+  let h=tlMode?`<button class="trio invtop" data-a="invtoggle"><div class="diff"><small>Toplam değer (bugün)</small><b>${TL(cur,0)}</b><small style="margin-top:6px">Birimleri görmek için dokun</small></div>
+    <div class="two"><div class="cell"><small>Yatırılan</small><b>${TL(T,0)}</b></div><div class="cell"><small>Artış</small><b class="${plCls}">${plTxt}</b></div></div></button>`
+   :`<button class="trio invtop" data-a="invtoggle"><div class="diff"><small>Varlıklarımız</small>${rows.length?`<div class="uchips">${unitChips}</div>`:'<b>–</b>'}<small style="margin-top:8px">${rows.length?'TL değerini görmek için dokun':'Yatırılan: ₺0'}</small></div>
+    <div class="two"><div class="cell"><small>Güncel değer</small><b>${anyVal?TL(cur,0):'–'}</b></div><div class="cell"><small>Kâr / zarar</small><b class="${plCls}">${plTxt}</b></div></div></button>`;
   h=invDuo(T,cur,pl,anyVal)+h;
   if(!all.length)return h+`<div class="empty">Henüz yatırım kaydı yok.<br>Yatırım ekle düğmesiyle altın, döviz, hisse gibi yatırımlarını kendi biriminde gir (gram, çeyrek, USD, adet...). Kayıtlar Gider'de "Yatırım" kategorisinde de görünür.</div>`;
-  h+=`<section><h2>Varlıklarımız</h2>${donut(types.map(k=>({v:by[k],c:INV_COL[k]})),'Toplam',TL(T,0))}<div class="invbox">${rows.map(r=>{
+  const curBy={};rows.forEach(r=>curBy[r.t]=(curBy[r.t]||0)+r.val);
+  h+=`<section><h2>Varlıklarımız</h2>${donut(types.map(k=>({v:curBy[k],c:INV_COL[k]})),'Bugünkü değer',TL(cur,0))}<div class="acards">${rows.map(r=>{
     const d=r.val-r.cost,title=r.lump?r.t:`${r.t}${r.c?' · '+r.c:''}`;
     const sub=r.lump?`Yatırılan ${TL(r.cost,0)}${(INV_UNITS[r.t]||[]).length?' · miktarsız':''}`:`${fmtQ(r.q)} ${r.u} · ort. ${TL(r.cost/r.q)}`;
     const srcTxt=r.lump?'':r.src==='auto'?` · ${TL(r.price)}/${esc(r.u)} otomatik`:r.src==='manual'?` · ${TL(r.price)}/${esc(r.u)} elle`:'';
     const right=r.known?`<b>${TL(r.val,0)}</b><small class="${d>=0?'up':'dn'}">${d>0?'+':''}${TL(d,0)} (${d>=0?'+':''}${pct(r.cost?d/r.cost:0)})</small>`
       :`<b>${r.lump?'Değer gir':'Fiyat gir'}</b><small>${r.lump?'güncel değer':'1 '+esc(r.u)+' fiyatı'}</small>`;
-    return `<button class="invrow" data-a="invval" data-k="${esc(r.key)}"><i class="dot" style="background:${INV_COL[r.t]}"></i><span><b>${esc(title)}</b><small>${esc(sub)}${srcTxt}</small></span><span class="r">${right}</span></button>`}).join('')}</div>
+    const qty=r.lump?'':`${fmtQ(r.q)} ${r.u}`,pxl=r.lump?(r.known?'elle girilen değer':'değer girilmedi'):r.known?`${TL(r.price)}/${r.u} · ${r.src==='auto'?'otomatik':'elle'}`:`fiyat girilmedi`;
+    return `<button class="acard" data-a="invval" data-k="${esc(r.key)}" style="--c:${INV_COL[r.t]}">
+      <span class="at"><i class="dot" style="background:${INV_COL[r.t]}"></i>${esc(r.lump?r.t:(r.c?r.c:r.t+(r.t==='Altın'||r.t==='Kripto'||r.t==='Döviz'?'':'')))}</span>
+      ${qty?`<span class="aq">${esc(qty)}</span>`:''}
+      <b class="av">${TL(r.val,0)}</b>
+      <span class="ad ${r.known?(d>=0?'up':'dn'):''}">${r.known?`${d>0?'+':''}${TL(d,0)} (${d>=0?'+':''}${pct(r.cost?d/r.cost:0)})`:`maliyet ${TL(r.cost,0)}`}</span>
+      <span class="ap">${esc(pxl)}</span></button>`}).join('')}</div>
     <p class="note">${D.prices&&D.prices.ts?`Altın ve döviz fiyatları Truncgil'den, kripto CoinGecko'dan alınır (alış fiyatı). Son güncelleme: ${pxTime()}.`:'Otomatik fiyatlar alınıyor…'} <button data-a="pxrefresh" style="color:var(--accent);font-weight:700;font-size:inherit;padding:0">Yenile</button></p>
-    <p class="note">Hisse ve fonlarda fiyatı sen girersin: satıra dokun. Altın, döviz ve kriptoda istersen kendi bankanın fiyatını yazabilirsin; elle girilen fiyat otomatik fiyatın önüne geçer.</p></section>`;
+    <p class="note">Hisse ve fonlarda fiyatı sen girersin: karta dokun. Altın, döviz ve kriptoda istersen kendi bankanın fiyatını yazabilirsin; elle girilen fiyat otomatik fiyatın önüne geçer.</p></section>`;
   const recent=all.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.updated-a.updated).slice(0,30);
   h+=`<section><h2>Son yatırımlar</h2><div class="rows" style="margin:0">${recent.map(t=>{const [yy,mm,dd]=t.date.split('-').map(Number),p=parseInv(t.note),k=p.t;
     return `<button class="row" data-a="edit" data-id="${esc(t.id)}"><span class="ic" style="background:${INV_COL[k]}"><i></i></span>
@@ -1131,7 +1207,7 @@ const hasAuto=(t,u)=>!!((AUTO_MAP[t]&&AUTO_MAP[t][u])||(t==='Kripto'&&CG_IDS[u])
 function pxTime(){const P=D.prices;if(!P||!P.ts)return '';const d=new Date(P.ts);return d.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})+(ymd(d)!==ymd(now)?' ('+d.toLocaleDateString('tr-TR',{day:'numeric',month:'short'})+')':'')}
 
 /* ---------- otomatik güncelleme ---------- */
-const APP_VER='2026-12-16b';
+const APP_VER='2026-12-16c';
 let verChecking=false;
 async function checkUpdate(){
   if(verChecking||!navigator.onLine)return;verChecking=true;
@@ -1300,6 +1376,8 @@ function drawSheet(){
     if(same)L.querySelector('.sheet').scrollTop=st;
     return;
   }
+  if(s.kind==='tk'){const old=L.querySelector('.sheet'),st=old?old.scrollTop:0,same=old&&old.dataset.k==='tk';
+    L.innerHTML=`<div class="backdrop" data-a="closeSheet"></div><div class="sheet${old?' still':''}" data-k="tk" role="dialog" aria-modal="true" aria-label="Taksitli alışverişler"><div class="grab"></div>${tkSheet()}</div>`;if(same)L.querySelector('.sheet').scrollTop=st;return}
   if(s.kind==='loan'||s.kind==='lndet'){
     const old=L.querySelector('.sheet'),st=old?old.scrollTop:0,same=old&&old.dataset.k===s.kind+(s.id||'');
     const body=s.kind==='loan'?loanForm(s):(()=>{const l=loanById(s.id);return l&&!l.deleted?loanDetail(l):null})();
@@ -1444,6 +1522,7 @@ const act={
   next(){if(view==='sum'&&sub.sum==='year')ym.y++;else{ym.m++;if(ym.m>12){ym.m=1;ym.y++}}pick={inc:null,exp:null,sum:null};render(true)},
   add(){if(view==='loan')openLoan(null);else if(view==='inv'){openSheet('exp',null);sheet.cat=INV_CAT;sheet.note='Altın';sheet.inv=null;drawSheet()}else openSheet(view==='inc'?'inc':'exp',null)},
   txinv(el){invInit(sheet);const k=el.dataset.v;if(sheet.inv.t!==k){sheet.inv={t:k,q:'',u:(INV_UNITS[k]||[])[0]||'',c:''}}drawSheet()},
+  invtoggle(){D.invTL=!D.invTL;saveDev();render(true)},
   pxrefresh(){loadPrices(true)},
   pxauto(){const ex=S.settings.inv.find(v=>v.id===sheet.k);if(ex){ex.deleted=true;ex.updated=Date.now();touchSettings()}sheet=null;drawSheet();render(true);toast('Otomatik fiyat kullanılıyor')},
   invval(el){const k=el.dataset.k,v=invVal(k),r=k.includes('|')?invHoldings(invTx()).find(x=>x.key===k):null;sheet={kind:'invval',k,q:r?r.q:0,amount:v?String(v.v).replace('.',','):''};drawSheet();setTimeout(()=>{const a=$('#f-amt');a&&a.focus()},60)},
@@ -1469,7 +1548,9 @@ const act={
   lnopen(el){sheet={kind:'lndet',id:el.dataset.id};drawSheet()},
   lnpay(el){togglePay(el.dataset.id,+el.dataset.k)},
   lnedit(){openLoan(sheet.id)},
-  lnback(){sheet={kind:'lndet',id:sheet.id};drawSheet()},
+  lnback(){sheet=sheet.id?{kind:'lndet',id:sheet.id}:sheet.tk?{kind:'tk'}:null;drawSheet()},
+  tkopen(){sheet={kind:'tk'};drawSheet()},
+  tknew(){openLoan(null,true)},
   lndel(){delLoan(sheet.id)},
   lnsave(){saveLoan()},
   lnwho(el){readLoanForm();sheet.who=el.dataset.v;drawSheet()}, edit(el){openSheet(null,el.dataset.id)},
