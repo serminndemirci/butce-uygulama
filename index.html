@@ -444,7 +444,7 @@ const compact=n=>n>=1e6?(n/1e6).toLocaleString('tr-TR',{maximumFractionDigits:1}
 const DEF=()=>({v:1,settingsUpdated:0,settings:{p1:'Canberk',p2:'Sermin',colors:{},
   expCats:['Kira / Konut Aidatı','Faturalar','Market / Gıda','Ulaşım / Akaryakıt','Sağlık','Eğitim','Restoran & Kafe','Eğlence & Hobi','Giyim','Kişisel Bakım','Kredi / Borç Taksiti','Abonelikler','Ev & Eşya','Seyahat & Tatil','Hediye & Bağış','Diğer'],
   incSources:['Maaş','Ek Gelir','Prim / İkramiye','Kira Geliri','Yatırım Geliri','Diğer'],
-  pays:['Nakit','Kredi Kartı','Banka Kartı','Havale / EFT'],loans:[],recs:DEF_RECS()},tx:[]});
+  pays:['Nakit','Kredi Kartı','Banka Kartı','Havale / EFT'],loans:[],recs:DEF_RECS(),inv:[]},tx:[]});
 function DEF_RECS(){const K='Kira / Konut Aidatı',F='Faturalar';
   return [['ev-kira','Kira',K],['ev-aidat','Aidat',K],['ev-elektrik','Elektrik',F],['ev-su','Su',F],['ev-dogalgaz','Doğalgaz',F],['ev-internet','İnternet',F]]
     .map(([id,name,cat])=>({id,name,cat,amt:0,day:0,who:'sh',pay:'',updated:0,deleted:false}))}
@@ -913,28 +913,55 @@ function catSheet(c){
 const INV_CAT='Yatırım';
 const INV_TYPES=['Altın','Döviz','Hisse','Fon','Kripto','BES','Mevduat','Diğer'];
 const INV_COL={Altın:'#E2A52A',Döviz:'#1F8A5F',Hisse:'#2F6FED',Fon:'#9B51E0',Kripto:'#F2945A',BES:'#00A6A6',Mevduat:'#3D5A80',Diğer:'#8D6E63'};
+const INV_UNITS={Altın:['gram','gram (22 ayar)','gram (18 ayar)','gram (14 ayar)','çeyrek','yarım','tam','cumhuriyet','ata','reşat','hamit','gremse','beşli','ons'],Döviz:['USD','EUR','GBP'],Hisse:['adet'],Fon:['pay'],Kripto:['BTC','ETH','USDT','adet'],BES:[],Mevduat:[],Diğer:['adet']};
+const UNIT_ALIAS={gr:'gram',g:'gram',gram:'gram','24 ayar':'gram','22 ayar':'gram (22 ayar)','bilezik':'gram (22 ayar)','18 ayar':'gram (18 ayar)','14 ayar':'gram (14 ayar)','ata lira':'ata','beşibiryerde':'beşli','teklik':'tam','$':'USD',dolar:'USD','€':'EUR',euro:'EUR',avro:'EUR','£':'GBP',sterlin:'GBP',lot:'adet',hisse:'adet'};
+const needCode=(t,u)=>t==='Hisse'||t==='Fon'||(t==='Kripto'&&u==='adet')||t==='Diğer';
+const fmtQ=q=>q.toLocaleString('tr-TR',{maximumFractionDigits:6});
+function parseInv(note){
+  const parts=String(note||'').split('·').map(x=>x.trim()),t=invType(parts[0]),units=INV_UNITS[t]||[];
+  let q=0,u='',c='';
+  const mm=(parts[1]||'').match(/^([\d.,]+)\s*(.+)$/);
+  if(mm&&units.length){const raw=mm[2].trim(),low=raw.toLocaleLowerCase('tr-TR'),al=UNIT_ALIAS[low]||raw;
+    const hit=units.find(x=>x.toLocaleLowerCase('tr-TR')===String(al).toLocaleLowerCase('tr-TR'));
+    const n=parseAmt(mm[1]);if(hit&&n>0){q=n;u=hit;c=(parts[2]||'').toLocaleUpperCase('tr-TR')}}
+  if(!q&&parts.length>1&&!mm)c=parts.slice(1).join(' · ');
+  return{t,q,u,c};
+}
+const invKey=(t,u,c)=>`${t}|${u}|${c||''}`;
 function invType(note){const w=wds(note)[0]||'';return INV_TYPES.find(k=>wds(k)[0]===w)||'Diğer'}
 const invTx=()=>live().filter(t=>t.type==='exp'&&t.cat===INV_CAT);
 const invVal=k=>S.settings.inv.find(v=>v.id===k&&!v.deleted);
+function invHoldings(all){
+  const H={},L={};
+  all.forEach(t=>{const p=parseInv(t.note);
+    if(p.q>0){const k=invKey(p.t,p.u,p.c),h=H[k]||(H[k]={key:k,t:p.t,u:p.u,c:p.c,q:0,cost:0});h.q+=p.q;h.cost+=t.amount}
+    else{L[p.t]=(L[p.t]||0)+t.amount}});
+  const rows=[];
+  Object.values(H).forEach(h=>{const pr=invVal(h.key);rows.push({...h,lump:false,price:pr?pr.v:0,val:pr?h.q*pr.v:h.cost,known:!!pr})});
+  Object.keys(L).forEach(t=>{const v=invVal(t);rows.push({key:t,t,lump:true,cost:L[t],val:v?v.v:L[t],known:!!v})});
+  return rows.sort((a,b)=>b.cost-a.cost);
+}
 function viewInv(){
   const all=invTx(),T=sum(all),cy=now.getFullYear(),cm=now.getMonth()+1,thisM=sum(all.filter(t=>inM(t,cy,cm)));
-  const by={};all.forEach(t=>{const k=invType(t.note);by[k]=(by[k]||0)+t.amount});
+  const rows=invHoldings(all),by={};rows.forEach(r=>by[r.t]=(by[r.t]||0)+r.cost);
   const types=Object.keys(by).sort((a,b)=>by[b]-by[a]);
-  let cur=0;types.forEach(k=>{const v=invVal(k);cur+=v?v.v:by[k]});
-  const pl=cur-T,anyVal=types.some(k=>invVal(k));
+  const cur=rows.reduce((x,r)=>x+r.val,0),pl=cur-T,anyVal=rows.some(r=>r.known);
   let h=`<div class="trio"><div class="diff"><small>Toplam yatırım</small><b>${TL(T,0)}</b></div>
     <div class="two"><div class="cell"><small>Güncel değer</small><b>${anyVal?TL(cur,0):'–'}</b></div><div class="cell"><small>${anyVal?'Kâr / zarar':'Bu ay yatırılan'}</small><b class="${anyVal?(pl>=0?'up':'dn'):''}">${anyVal?(pl>0?'+':'')+TL(pl,0)+(T?' ('+(pl>=0?'+':'')+pct(pl/T)+')':''):TL(thisM,0)}</b></div></div></div>`;
   h=invDuo(T,cur,pl,anyVal)+h;
-  if(!all.length)return h+`<div class="empty">Henüz yatırım kaydı yok.<br>Yatırım ekle düğmesiyle altın, döviz, hisse gibi yatırımlarını gir. Kayıtlar Gider'de "Yatırım" kategorisinde de görünür.</div>`;
-  h+=`<section><h2>Türlere göre</h2>${donut(types.map(k=>({v:by[k],c:INV_COL[k]})),'Toplam',TL(T,0))}<div class="invbox">${types.map(k=>{const v=invVal(k),d=v?v.v-by[k]:0;
-    return `<button class="invrow" data-a="invval" data-k="${k}"><i class="dot" style="background:${INV_COL[k]}"></i><span><b>${k}</b><small>Yatırılan ${TL(by[k],0)} · ${pct(by[k]/T)}</small></span>
-      <span class="r"><b>${v?TL(v.v,0):'Değer gir'}</b><small class="${v?(d>=0?'up':'dn'):''}">${v?(d>0?'+':'')+TL(d,0):'güncel değer'}</small></span></button>`}).join('')}</div>
-    <p class="note">Güncel değeri girmek ya da güncellemek için türe dokun. Girmediğin türlerde yatırılan tutar esas alınır.</p></section>`;
+  if(!all.length)return h+`<div class="empty">Henüz yatırım kaydı yok.<br>Yatırım ekle düğmesiyle altın, döviz, hisse gibi yatırımlarını kendi biriminde gir (gram, çeyrek, USD, adet...). Kayıtlar Gider'de "Yatırım" kategorisinde de görünür.</div>`;
+  h+=`<section><h2>Varlıklarımız</h2>${donut(types.map(k=>({v:by[k],c:INV_COL[k]})),'Toplam',TL(T,0))}<div class="invbox">${rows.map(r=>{
+    const d=r.val-r.cost,title=r.lump?r.t:`${r.t}${r.c?' · '+r.c:''}`;
+    const sub=r.lump?`Yatırılan ${TL(r.cost,0)}${(INV_UNITS[r.t]||[]).length?' · miktarsız':''}`:`${fmtQ(r.q)} ${r.u} · ort. ${TL(r.cost/r.q)}`;
+    const right=r.known?`<b>${TL(r.val,0)}</b><small class="${d>=0?'up':'dn'}">${d>0?'+':''}${TL(d,0)} (${d>=0?'+':''}${pct(r.cost?d/r.cost:0)})</small>`
+      :`<b>${r.lump?'Değer gir':'Fiyat gir'}</b><small>${r.lump?'güncel değer':'1 '+esc(r.u)+' fiyatı'}</small>`;
+    return `<button class="invrow" data-a="invval" data-k="${esc(r.key)}"><i class="dot" style="background:${INV_COL[r.t]}"></i><span><b>${esc(title)}</b><small>${esc(sub)}</small></span><span class="r">${right}</span></button>`}).join('')}</div>
+    <p class="note">Güncel fiyatı girmek için satıra dokun: altında 1 gram ya da 1 çeyreğin fiyatını, dövizde kuru, hissede 1 adetin fiyatını gir; değeri uygulama hesaplar. Miktarsız girilenlerde toplam değeri girersin.</p></section>`;
   const recent=all.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.updated-a.updated).slice(0,30);
-  h+=`<section><h2>Son yatırımlar</h2><div class="rows" style="margin:0">${recent.map(t=>{const [yy,mm,dd]=t.date.split('-').map(Number),k=invType(t.note);
+  h+=`<section><h2>Son yatırımlar</h2><div class="rows" style="margin:0">${recent.map(t=>{const [yy,mm,dd]=t.date.split('-').map(Number),p=parseInv(t.note),k=p.t;
     return `<button class="row" data-a="edit" data-id="${esc(t.id)}"><span class="ic" style="background:${INV_COL[k]}"><i></i></span>
       <span><b>${esc(t.note||k)}</b><small><span class="t">${new Date(yy,mm-1,dd).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'})} · ${esc(who(t.who))}</span></small></span>
-      <span class="am"><b>${TL(t.amount)}</b><small>${k}</small></span></button>`}).join('')}</div></section>`;
+      <span class="am"><b>${TL(t.amount)}</b><small>${p.q>0?TL(t.amount/p.q)+' / '+esc(p.u):k}</small></span></button>`}).join('')}</div></section>`;
   return h;
 }
 
@@ -944,9 +971,29 @@ function invDuo(T,cur,pl,anyVal){
   if(pl>=0)return duoHTML('happy',`Yatırımlar ${pct(pl/T)} kârda! Zengin oluyoruz 😎`,'duo-inv','hero');
   return duoHTML('scared',`Eyvah, yatırımlar ${pct(-pl/T)} zararda! 📉`,'duo-inv');
 }
+
+function invInit(s){if(s.inv)return;const p=parseInv(s.note);s.inv={t:p.t,q:p.q?String(p.q).replace('.',','):'',u:p.u||(INV_UNITS[p.t]||[])[0]||'',c:p.c}}
+function invFields(s){
+  invInit(s);const v=s.inv,units=INV_UNITS[v.t]||[],q=parseAmt(v.q),a=parseAmt(s.amount);
+  const per=units.length?`<p class="note" id="iv-per" style="margin:-6px 0 12px">${invPer(s)}</p>`:'';
+  return `<div class="field"><span>Yatırım türü</span><div class="chips">${INV_TYPES.map(k=>`<button class="chip ${v.t===k?'on':''}" data-a="txinv" data-v="${k}">${k}</button>`).join('')}</div></div>
+    ${units.length?`<div class="two-f">
+      <label class="field"><span>Miktar</span><input type="text" id="f-iq" inputmode="decimal" placeholder="Örn. ${v.t==='Altın'?'5':v.t==='Döviz'?'200':'10'}" value="${esc(v.q)}"></label>
+      <label class="field"><span>Birim</span><select id="f-iu">${units.map(u=>`<option ${u===v.u?'selected':''}>${u}</option>`).join('')}</select></label>
+    </div>${needCode(v.t,v.u)?`<label class="field"><span>${v.t==='Hisse'?'Hisse kodu':v.t==='Fon'?'Fon kodu':v.t==='Kripto'?'Coin':'Ad'}</span><input type="text" id="f-ic" maxlength="20" placeholder="${v.t==='Hisse'?'Örn. THYAO':v.t==='Fon'?'Örn. TTE':v.t==='Kripto'?'Örn. SOL':'Örn. Gümüş'}" value="${esc(v.c)}"></label>`:''}${per}`
+    :`<p class="note" style="margin:-4px 0 12px">${v.t} için miktar gerekmez, yatırdığın tutarı girmen yeterli.</p>`}`;
+}
+function invPer(s){const v=s.inv,q=parseAmt(v.q),a=parseAmt(s.amount);return q>0&&a>0?`Birim maliyet: <b>${TL(a/q)}</b> / ${esc(v.u)}`:'Tutar ve miktarı girince birim maliyet burada görünür.'}
+function invNote(s){const v=s.inv,units=INV_UNITS[v.t]||[],q=parseAmt(v.q),c=String(v.c||'').trim();
+  if(units.length&&q>0)return `${v.t} · ${fmtQ(q)} ${v.u}${c?' · '+c.toLocaleUpperCase('tr-TR'):''}`;
+  return v.t+(c?' · '+c:'');}
 function invValSheet(s){
-  const v=invVal(s.k);
-  return `<h3>${esc(s.k)}: güncel değer</h3><p class="note" style="margin:0">Elindeki ${esc(s.k.toLocaleLowerCase('tr-TR'))} yatırımının bugünkü toplam değerini gir. Boş bırakıp kaydedersen silinir.</p>
+  if(s.q){const [t,u,c]=s.k.split('|'),a=parseAmt(s.amount);
+    return `<h3>${esc(t)}${c?' · '+esc(c):''}: güncel fiyat</h3><p class="note" style="margin:0">Elinde <b>${fmtQ(s.q)} ${esc(u)}</b> var. 1 ${esc(u)} için bugünkü fiyatı gir, toplam değeri uygulama hesaplasın. Boş bırakıp kaydedersen silinir.</p>
+    <label class="amt-l"><span>1 ${esc(u)} fiyatı (₺)</span><em>₺</em><input id="f-amt" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(s.amount)}"></label>
+    <p class="note" id="iv-prev">${a>0?'Toplam değer: '+TL(a*s.q):''}</p>
+    <div class="acts"><button class="btn ghost" data-a="closeSheet">Vazgeç</button><button class="btn" data-a="invvalsave">Kaydet</button></div>`}
+  return `<h3>${esc(s.k)}: güncel değer</h3><p class="note" style="margin:0">Miktarsız girilen ${esc(s.k.toLocaleLowerCase('tr-TR'))} yatırımının bugünkü toplam değerini gir. Boş bırakıp kaydedersen silinir.</p>
     <label class="amt-l"><span>Tutar (₺)</span><em>₺</em><input id="f-amt" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(s.amount)}"></label>
     <div class="acts"><button class="btn ghost" data-a="closeSheet">Vazgeç</button><button class="btn" data-a="invvalsave">Kaydet</button></div>`;
 }
@@ -1218,9 +1265,9 @@ function drawSheet(){
     <div class="field"><span>Kim</span><div class="seg">${['p1','p2','sh'].map(k=>`<button class="w-${k} ${s.who===k?'on':''}" data-a="swho" data-v="${k}">${esc(who(k))}</button>`).join('')}</div></div>
     <label class="field"><span>${exp?'Kategori':'Kaynak'}</span><select id="f-cat">${cats.map(c=>`<option ${c===s.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
     <label class="field"><span>Tarih</span><input type="date" id="f-date" value="${esc(s.date)}"></label>
-    ${exp&&s.cat===INV_CAT?`<div class="field"><span>Yatırım türü</span><div class="chips">${INV_TYPES.map(k=>`<button class="chip ${invType(s.note)===k&&wds(s.note)[0]===wds(k)[0]?'on':''}" data-a="txinv" data-v="${k}">${k}</button>`).join('')}</div></div>`:''}
+    ${exp&&s.cat===INV_CAT?invFields(s):''}
     ${exp&&s.cat!==INV_CAT&&recs().length?`<div class="field"><span>Ev ödemesi mi?</span><div class="chips">${recs().map(r=>`<button class="chip ${recMatch(r,{type:'exp',id:'',note:s.note,cat:s.cat})?'on':''}" data-a="txrec" data-id="${esc(r.id)}">${esc(r.name)}</button>`).join('')}</div></div>`:''}
-    <label class="field"><span>Açıklama</span><input type="text" id="f-note" maxlength="80" placeholder="İsteğe bağlı" value="${esc(s.note)}"></label>
+    ${exp&&s.cat===INV_CAT?'':`<label class="field"><span>Açıklama</span><input type="text" id="f-note" maxlength="80" placeholder="İsteğe bağlı" value="${esc(s.note)}"></label>`}
     ${exp?`<label class="field"><span>Ödeme yöntemi</span><select id="f-pay">${pays.map(c=>`<option ${c===s.pay?'selected':''}>${esc(c)}</option>`).join('')}</select></label>`:''}
     <div class="acts">${s.id?'<button class="btn ghost danger" data-a="delTx">Sil</button>':''}<button class="btn" data-a="saveTx">Kaydet</button></div></div>`;
 }
@@ -1234,6 +1281,7 @@ function saveTx(){
   const s=sheet,a=parseAmt(s.amount);
   if(!(a>0)){toast("Tutarı gir (0'dan büyük bir sayı).");const e=$('#f-amt');e&&e.focus();return}
   if(!/^\d{4}-\d{2}-\d{2}$/.test(s.date)){toast('Geçerli bir tarih seç.');return}
+  if(s.type==='exp'&&s.cat===INV_CAT){invInit(s);const v=s.inv;if((INV_UNITS[v.t]||[]).length&&String(v.q).trim()&&!(parseAmt(v.q)>0)){toast('Miktar geçerli değil.');return}if(needCode(v.t,v.u)&&(INV_UNITS[v.t]||[]).length&&parseAmt(v.q)>0&&v.t!=='Diğer'&&!String(v.c||'').trim()){toast('Kodu gir (örn. THYAO).');const e=$('#f-ic');e&&e.focus();return}s.note=invNote(s)}
   const rec={id:s.id||uid(),type:s.type,date:s.date,who:s.who,cat:s.cat,note:s.note.trim(),pay:s.type==='exp'?s.pay:'',amount:a,updated:Date.now(),deleted:false};
   const i=S.tx.findIndex(x=>x.id===rec.id);if(i>=0)S.tx[i]=rec;else S.tx.push(rec);
   save();schedSync();
@@ -1344,12 +1392,12 @@ const act={
   sub(el){const v=view;sub[v]=el.dataset.v;render(true)},
   prev(){if(view==='sum'&&sub.sum==='year')ym.y--;else{ym.m--;if(ym.m<1){ym.m=12;ym.y--}}pick={inc:null,exp:null,sum:null};render(true)},
   next(){if(view==='sum'&&sub.sum==='year')ym.y++;else{ym.m++;if(ym.m>12){ym.m=1;ym.y++}}pick={inc:null,exp:null,sum:null};render(true)},
-  add(){if(view==='loan')openLoan(null);else if(view==='inv'){openSheet('exp',null);sheet.cat=INV_CAT;sheet.note='Altın';drawSheet()}else openSheet(view==='inc'?'inc':'exp',null)},
-  txinv(el){const k=el.dataset.v,rest=String(sheet.note||'').split(' · ').slice(1).join(' · ');sheet.note=k+(rest?' · '+rest:'');drawSheet()},
-  invval(el){const v=invVal(el.dataset.k);sheet={kind:'invval',k:el.dataset.k,amount:v?String(v.v).replace('.',','):''};drawSheet();setTimeout(()=>{const a=$('#f-amt');a&&a.focus()},60)},
+  add(){if(view==='loan')openLoan(null);else if(view==='inv'){openSheet('exp',null);sheet.cat=INV_CAT;sheet.note='Altın';sheet.inv=null;drawSheet()}else openSheet(view==='inc'?'inc':'exp',null)},
+  txinv(el){invInit(sheet);const k=el.dataset.v;if(sheet.inv.t!==k){sheet.inv={t:k,q:'',u:(INV_UNITS[k]||[])[0]||'',c:''}}drawSheet()},
+  invval(el){const k=el.dataset.k,v=invVal(k),r=k.includes('|')?invHoldings(invTx()).find(x=>x.key===k):null;sheet={kind:'invval',k,q:r?r.q:0,amount:v?String(v.v).replace('.',','):''};drawSheet();setTimeout(()=>{const a=$('#f-amt');a&&a.focus()},60)},
   invvalsave(){const k=sheet.k,raw=String(sheet.amount).trim(),a=raw?parseAmt(raw):0;if(raw&&!(a>0)){toast('Geçerli bir tutar gir.');return}
     const ex=S.settings.inv.find(v=>v.id===k),ts=Date.now();if(ex)Object.assign(ex,{v:a,updated:ts,deleted:!raw});else if(raw)S.settings.inv.push({id:k,v:a,updated:ts,deleted:false});
-    touchSettings();sheet=null;drawSheet();render(true);toast(raw?'Güncel değer kaydedildi':'Güncel değer silindi')},
+    touchSettings();const wasQ=sheet.q;sheet=null;drawSheet();render(true);toast(raw?(wasQ?'Güncel fiyat kaydedildi':'Güncel değer kaydedildi'):'Silindi')},
   gnew(){if(G&&G.s>0&&!G.over&&!confirm('Yeni oyun başlasın mı? Bu oyundaki puanın kaybolur.'))return;gNew();drawGame()},
   gkeep(){G.keep=true;gSave();drawGame()},
   duotap(el){duoTap(el)},
@@ -1424,7 +1472,9 @@ const act={
 };
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;const f=act[el.dataset.a];if(f){e.preventDefault();f(el)}});
 document.addEventListener('input',e=>{
-  if(sheet&&(sheet.kind==='evamt'||sheet.kind==='invval')&&e.target.id==='f-amt')sheet.amount=e.target.value;
+  if(sheet&&(sheet.kind==='evamt'||sheet.kind==='invval')&&e.target.id==='f-amt'){sheet.amount=e.target.value;const pv=$('#iv-prev');if(pv&&sheet.q){const a=parseAmt(e.target.value);pv.textContent=a>0?`Toplam değer: ${TL(a*sheet.q)}`:''}}
+  if(sheet&&sheet.kind==='tx'&&sheet.inv&&/^f-i[qc]$/.test(e.target.id)){if(e.target.id==='f-iq')sheet.inv.q=e.target.value;else sheet.inv.c=e.target.value}
+  if(sheet&&sheet.kind==='tx'&&sheet.inv&&(e.target.id==='f-iq'||e.target.id==='f-amt')){const el=$('#iv-per');if(el)el.innerHTML=invPer(sheet)}
   if(sheet&&sheet.kind==='tx'){const id=e.target.id;
     if(id==='f-amt')sheet.amount=e.target.value;else if(id==='f-note')sheet.note=e.target.value;else if(id==='f-date')sheet.date=e.target.value}
   if(sheet&&sheet.kind==='loan'&&/^ln-/.test(e.target.id)){
@@ -1436,7 +1486,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const id=e.target.id;
-  if(sheet&&sheet.kind==='tx'){if(id==='f-cat'){const was=sheet.cat===INV_CAT;sheet.cat=e.target.value;if(was!==(sheet.cat===INV_CAT))drawSheet()}if(id==='f-pay')sheet.pay=e.target.value;if(id==='f-date')sheet.date=e.target.value}
+  if(sheet&&sheet.kind==='tx'){if(id==='f-cat'){const was=sheet.cat===INV_CAT;sheet.cat=e.target.value;if(was!==(sheet.cat===INV_CAT))drawSheet()}if(id==='f-pay')sheet.pay=e.target.value;if(id==='f-date')sheet.date=e.target.value;if(id==='f-iu'&&sheet.inv){sheet.inv.u=e.target.value;drawSheet()}}
   if(id==='s-p1'||id==='s-p2'){S.settings[id==='s-p1'?'p1':'p2']=e.target.value.trim().slice(0,30)||(id==='s-p1'?'Canberk':'Sermin');touchSettings();render(true)}
   if(e.target.type==='color'&&e.target.dataset.k){const k=e.target.dataset.k,n=S.settings[k][+e.target.dataset.i],kd=kindOf(k);if(kd&&/^#[0-9a-f]{6}$/i.test(e.target.value)){S.settings.colors[kd+':'+n]=e.target.value;touchSettings();render(true)}}
   if(id==='imp'){const el=e.target,f=el.files&&el.files[0];if(!f)return;if(f.size===0){toast('Seçtiğin dosya boş (0 bayt). Dosyayı yeniden gönderip dene.',null,null,6000);el.value='';return}const r=new FileReader();r.onload=()=>{el.value='';mergeIn(r.result)};r.onerror=()=>{el.value='';toast('Dosya okunamadı. Metin olarak yapıştırmayı dene (Ayarlar).',null,null,6000)};r.readAsText(f)}
