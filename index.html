@@ -1095,6 +1095,22 @@ function vsDonut(w,T){
   return `<div class="vs">${side('p1','c')}${donut(whoSegs(w),'Toplam',TL(T,0))}${side('p2','s')}</div>`;
 }
 
+
+/* ---------- otomatik güncelleme ---------- */
+const APP_VER='2026-12-16a';
+let verChecking=false;
+async function checkUpdate(){
+  if(verChecking||!navigator.onLine)return;verChecking=true;
+  try{
+    const r=await fetch(location.pathname+'?ver='+Date.now(),{cache:'no-store'});const t=await r.text();
+    const m=t.match(/const APP_VER='([^']+)'/);
+    let tried='';try{tried=sessionStorage.getItem('upd')||''}catch(e){}
+    if(m&&m[1]!==APP_VER&&tried!==m[1]){try{sessionStorage.setItem('upd',m[1])}catch(e){}toast('Yeni sürüm yükleniyor…');setTimeout(()=>location.replace(location.pathname+'?v='+encodeURIComponent(m[1])),700)}
+  }catch(e){}finally{verChecking=false}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
+setTimeout(checkUpdate,1500);
+
 /* ---------- oyun: 2048 ---------- */
 const GC={2:['#F3EADF','#5B5048'],4:['#EEDDC6','#5B5048'],8:['#F6B26B'],16:['#F2945A'],32:['#EE7650'],64:['#E2553A'],128:['#EFCB5E'],256:['#ECBF4A'],512:['#E8B238'],1024:['#E2A52A'],2048:['#D9961B']};
 let G=null;
@@ -1180,7 +1196,7 @@ function viewSet(){
     <button class="btn ghost block" data-a="pasteimp">Yapıştırılan metni içe aktar</button></section>
   ${listEd('expCats','Gider kategorileri','e')}${listEd('incSources','Gelir kaynakları','i')}${listEd('pays','Ödeme yöntemleri',null)}
   <section><h2>Veriyi sıfırla</h2><button class="btn ghost block danger" data-a="wipe">Bu telefondaki tüm kayıtları sil</button>
-    <p class="note">Veriler yalnızca bu telefonun tarayıcısında saklanır. Tarayıcı verilerini temizlersen kayıtlar silinir; düzenli yedek al.</p></section>`;
+    <p class="note">Sürüm: ${APP_VER}. Veriler yalnızca bu telefonun tarayıcısında saklanır. Tarayıcı verilerini temizlersen kayıtlar silinir; düzenli yedek al.</p></section>`;
 }
 
 /* ---------- iskelet ---------- */
