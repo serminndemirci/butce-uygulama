@@ -407,6 +407,9 @@ nav button{font-size:10.5px}
 .vs .tag{display:inline-block;margin-top:3px;font-size:11px;font-weight:700;border-radius:8px;padding:1px 7px}
 .vs .sad .tag{background:#FDECE8;color:var(--exp)}.vs .glad .tag{background:#E7F6EF;color:var(--inc)}
 @media (prefers-reduced-motion:reduce){.vs .side img,.vs .cloud i{animation:none}}
+.uchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.uchip{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:5px 10px;font-weight:800;font-size:16px}
+.uchip .dot{width:9px;height:9px}
 </style>
 </head>
 <body>
@@ -937,26 +940,31 @@ function invHoldings(all){
     if(p.q>0){const k=invKey(p.t,p.u,p.c),h=H[k]||(H[k]={key:k,t:p.t,u:p.u,c:p.c,q:0,cost:0});h.q+=p.q;h.cost+=t.amount}
     else{L[p.t]=(L[p.t]||0)+t.amount}});
   const rows=[];
-  Object.values(H).forEach(h=>{const pr=invVal(h.key);rows.push({...h,lump:false,price:pr?pr.v:0,val:pr?h.q*pr.v:h.cost,known:!!pr})});
+  Object.values(H).forEach(h=>{const pr=invVal(h.key),ap=autoPx(h.key),price=pr?pr.v:ap;rows.push({...h,lump:false,price,src:pr?'manual':ap?'auto':'',val:price?h.q*price:h.cost,known:!!price})});
   Object.keys(L).forEach(t=>{const v=invVal(t);rows.push({key:t,t,lump:true,cost:L[t],val:v?v.v:L[t],known:!!v})});
   return rows.sort((a,b)=>b.cost-a.cost);
 }
 function viewInv(){
+  setTimeout(()=>loadPrices(false),0);
   const all=invTx(),T=sum(all),cy=now.getFullYear(),cm=now.getMonth()+1,thisM=sum(all.filter(t=>inM(t,cy,cm)));
   const rows=invHoldings(all),by={};rows.forEach(r=>by[r.t]=(by[r.t]||0)+r.cost);
   const types=Object.keys(by).sort((a,b)=>by[b]-by[a]);
   const cur=rows.reduce((x,r)=>x+r.val,0),pl=cur-T,anyVal=rows.some(r=>r.known);
-  let h=`<div class="trio"><div class="diff"><small>Toplam yatırım</small><b>${TL(T,0)}</b></div>
-    <div class="two"><div class="cell"><small>Güncel değer</small><b>${anyVal?TL(cur,0):'–'}</b></div><div class="cell"><small>${anyVal?'Kâr / zarar':'Bu ay yatırılan'}</small><b class="${anyVal?(pl>=0?'up':'dn'):''}">${anyVal?(pl>0?'+':'')+TL(pl,0)+(T?' ('+(pl>=0?'+':'')+pct(pl/T)+')':''):TL(thisM,0)}</b></div></div></div>`;
+  const unitChips=rows.map(r=>{const lbl=r.lump?`${r.t} ${TL(r.cost,0)}`:r.t==='Altın'?`${fmtQ(r.q)} ${r.u.startsWith('gram')?r.u.replace('gram','gram altın'):r.u}`:r.t==='Döviz'?`${fmtQ(r.q)} ${r.u}`:r.c?`${fmtQ(r.q)} ${r.u==='adet'?'':r.u+' '}${r.c}`:`${fmtQ(r.q)} ${r.u}`;
+    return `<span class="uchip"><i class="dot" style="background:${INV_COL[r.t]}"></i>${esc(lbl.replace(/\s+/g,' '))}</span>`}).join('');
+  let h=`<div class="trio"><div class="diff"><small>Varlıklarımız</small>${rows.length?`<div class="uchips">${unitChips}</div>`:'<b>–</b>'}<small style="margin-top:8px">Yatırılan: ${TL(T,0)}${thisM?' · bu ay '+TL(thisM,0):''}</small></div>
+    <div class="two"><div class="cell"><small>Güncel değer</small><b>${anyVal?TL(cur,0):'–'}</b></div><div class="cell"><small>Kâr / zarar</small><b class="${anyVal?(pl>=0?'up':'dn'):''}">${anyVal?(pl>0?'+':'')+TL(pl,0)+(T?' ('+(pl>=0?'+':'')+pct(pl/T)+')':''):'–'}</b></div></div></div>`;
   h=invDuo(T,cur,pl,anyVal)+h;
   if(!all.length)return h+`<div class="empty">Henüz yatırım kaydı yok.<br>Yatırım ekle düğmesiyle altın, döviz, hisse gibi yatırımlarını kendi biriminde gir (gram, çeyrek, USD, adet...). Kayıtlar Gider'de "Yatırım" kategorisinde de görünür.</div>`;
   h+=`<section><h2>Varlıklarımız</h2>${donut(types.map(k=>({v:by[k],c:INV_COL[k]})),'Toplam',TL(T,0))}<div class="invbox">${rows.map(r=>{
     const d=r.val-r.cost,title=r.lump?r.t:`${r.t}${r.c?' · '+r.c:''}`;
     const sub=r.lump?`Yatırılan ${TL(r.cost,0)}${(INV_UNITS[r.t]||[]).length?' · miktarsız':''}`:`${fmtQ(r.q)} ${r.u} · ort. ${TL(r.cost/r.q)}`;
+    const srcTxt=r.lump?'':r.src==='auto'?` · ${TL(r.price)}/${esc(r.u)} otomatik`:r.src==='manual'?` · ${TL(r.price)}/${esc(r.u)} elle`:'';
     const right=r.known?`<b>${TL(r.val,0)}</b><small class="${d>=0?'up':'dn'}">${d>0?'+':''}${TL(d,0)} (${d>=0?'+':''}${pct(r.cost?d/r.cost:0)})</small>`
       :`<b>${r.lump?'Değer gir':'Fiyat gir'}</b><small>${r.lump?'güncel değer':'1 '+esc(r.u)+' fiyatı'}</small>`;
-    return `<button class="invrow" data-a="invval" data-k="${esc(r.key)}"><i class="dot" style="background:${INV_COL[r.t]}"></i><span><b>${esc(title)}</b><small>${esc(sub)}</small></span><span class="r">${right}</span></button>`}).join('')}</div>
-    <p class="note">Güncel fiyatı girmek için satıra dokun: altında 1 gram ya da 1 çeyreğin fiyatını, dövizde kuru, hissede 1 adetin fiyatını gir; değeri uygulama hesaplar. Miktarsız girilenlerde toplam değeri girersin.</p></section>`;
+    return `<button class="invrow" data-a="invval" data-k="${esc(r.key)}"><i class="dot" style="background:${INV_COL[r.t]}"></i><span><b>${esc(title)}</b><small>${esc(sub)}${srcTxt}</small></span><span class="r">${right}</span></button>`}).join('')}</div>
+    <p class="note">${D.prices&&D.prices.ts?`Altın ve döviz fiyatları Truncgil'den, kripto CoinGecko'dan alınır (alış fiyatı). Son güncelleme: ${pxTime()}.`:'Otomatik fiyatlar alınıyor…'} <button data-a="pxrefresh" style="color:var(--accent);font-weight:700;font-size:inherit;padding:0">Yenile</button></p>
+    <p class="note">Hisse ve fonlarda fiyatı sen girersin: satıra dokun. Altın, döviz ve kriptoda istersen kendi bankanın fiyatını yazabilirsin; elle girilen fiyat otomatik fiyatın önüne geçer.</p></section>`;
   const recent=all.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.updated-a.updated).slice(0,30);
   h+=`<section><h2>Son yatırımlar</h2><div class="rows" style="margin:0">${recent.map(t=>{const [yy,mm,dd]=t.date.split('-').map(Number),p=parseInv(t.note),k=p.t;
     return `<button class="row" data-a="edit" data-id="${esc(t.id)}"><span class="ic" style="background:${INV_COL[k]}"><i></i></span>
@@ -992,7 +1000,8 @@ function invValSheet(s){
     return `<h3>${esc(t)}${c?' · '+esc(c):''}: güncel fiyat</h3><p class="note" style="margin:0">Elinde <b>${fmtQ(s.q)} ${esc(u)}</b> var. 1 ${esc(u)} için bugünkü fiyatı gir, toplam değeri uygulama hesaplasın. Boş bırakıp kaydedersen silinir.</p>
     <label class="amt-l"><span>1 ${esc(u)} fiyatı (₺)</span><em>₺</em><input id="f-amt" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(s.amount)}"></label>
     <p class="note" id="iv-prev">${a>0?'Toplam değer: '+TL(a*s.q):''}</p>
-    <div class="acts"><button class="btn ghost" data-a="closeSheet">Vazgeç</button><button class="btn" data-a="invvalsave">Kaydet</button></div>`}
+    ${hasAuto(t,u)?`<p class="note">${autoPx(s.k)?`Otomatik fiyat: <b>${TL(autoPx(s.k))}</b> (${pxTime()}).`:'Otomatik fiyat henüz alınamadı.'} ${invVal(s.k)?'Şu an senin girdiğin fiyat kullanılıyor.':'Boş bırakırsan otomatik fiyat kullanılır.'}</p>`:''}
+    <div class="acts">${hasAuto(t,u)&&invVal(s.k)?'<button class="btn ghost" data-a="pxauto">Otomatiğe dön</button>':'<button class="btn ghost" data-a="closeSheet">Vazgeç</button>'}<button class="btn" data-a="invvalsave">Kaydet</button></div>`}
   return `<h3>${esc(s.k)}: güncel değer</h3><p class="note" style="margin:0">Miktarsız girilen ${esc(s.k.toLocaleLowerCase('tr-TR'))} yatırımının bugünkü toplam değerini gir. Boş bırakıp kaydedersen silinir.</p>
     <label class="amt-l"><span>Tutar (₺)</span><em>₺</em><input id="f-amt" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(s.amount)}"></label>
     <div class="acts"><button class="btn ghost" data-a="closeSheet">Vazgeç</button><button class="btn" data-a="invvalsave">Kaydet</button></div>`;
@@ -1096,8 +1105,33 @@ function vsDonut(w,T){
 }
 
 
+
+/* ---------- otomatik piyasa fiyatları ---------- */
+const AUTO_MAP={Altın:{gram:'GRA','gram (22 ayar)':'YIA','gram (18 ayar)':'18AYARALTIN','gram (14 ayar)':'14AYARALTIN','çeyrek':'CEYREKALTIN','yarım':'YARIMALTIN','tam':'TAMALTIN','cumhuriyet':'CUMHURIYETALTINI','ata':'ATAALTIN','reşat':'RESATALTIN','hamit':'HAMITALTIN','gremse':'GREMSEALTIN','beşli':'BESLIALTIN'},Döviz:{USD:'USD',EUR:'EUR',GBP:'GBP'}};
+const CG_IDS={BTC:'bitcoin',ETH:'ethereum',USDT:'tether'};
+function pxNum(x){if(typeof x==='number')return x;const v=parseAmt(String(x||'').replace('%','').replace('$',''));return isNaN(v)?0:v}
+let pxLoading=false;
+async function loadPrices(force){
+  const P=D.prices||{};
+  if(pxLoading||!navigator.onLine)return;
+  if(!force&&((P.ts&&Date.now()-P.ts<15*60e3)||(P.tried&&Date.now()-P.tried<60e3)))return;
+  pxLoading=true;const out={ts:P.ts||0,tried:Date.now(),map:{...(P.map||{})},chg:{...(P.chg||{})},upd:P.upd||'',err:[]};let ok=0;
+  try{const r=await fetch('https://finans.truncgil.com/v4/today.json',{cache:'no-store'});const j=await r.json();
+    Object.entries(AUTO_MAP).forEach(([t,m])=>Object.entries(m).forEach(([u,k])=>{const e=j[k];if(!e)return;const b=pxNum(e.Buying)||pxNum(e.Selling);if(b>0){out.map[invKey(t,u,'')]=b;out.chg[invKey(t,u,'')]=pxNum(e.Change)}}));
+    out.upd=String(j.Update_Date||'');ok++}catch(e){out.err.push('altın/döviz')}
+  try{const r=await fetch('https://api.coingecko.com/api/v3/simple/price?ids='+Object.values(CG_IDS).join(',')+'&vs_currencies=try&include_24hr_change=true');const j=await r.json();
+    Object.entries(CG_IDS).forEach(([u,id])=>{const e=j[id];if(e&&e.try>0){out.map[invKey('Kripto',u,'')]=e.try;out.chg[invKey('Kripto',u,'')]=e.try_24h_change||0}});ok++}catch(e){out.err.push('kripto')}
+  if(ok)out.ts=Date.now();
+  D.prices=out;saveDev();pxLoading=false;
+  if(view==='inv'){render(true);if(force)toast(out.err.length?'Bazı fiyatlar alınamadı: '+out.err.join(', '):'Fiyatlar güncellendi')}
+}
+const autoPx=k=>(D.prices&&D.prices.map&&D.prices.map[k])||0;
+const autoChg=k=>(D.prices&&D.prices.chg&&D.prices.chg[k])||0;
+const hasAuto=(t,u)=>!!((AUTO_MAP[t]&&AUTO_MAP[t][u])||(t==='Kripto'&&CG_IDS[u]));
+function pxTime(){const P=D.prices;if(!P||!P.ts)return '';const d=new Date(P.ts);return d.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})+(ymd(d)!==ymd(now)?' ('+d.toLocaleDateString('tr-TR',{day:'numeric',month:'short'})+')':'')}
+
 /* ---------- otomatik güncelleme ---------- */
-const APP_VER='2026-12-16a';
+const APP_VER='2026-12-16b';
 let verChecking=false;
 async function checkUpdate(){
   if(verChecking||!navigator.onLine)return;verChecking=true;
@@ -1410,6 +1444,8 @@ const act={
   next(){if(view==='sum'&&sub.sum==='year')ym.y++;else{ym.m++;if(ym.m>12){ym.m=1;ym.y++}}pick={inc:null,exp:null,sum:null};render(true)},
   add(){if(view==='loan')openLoan(null);else if(view==='inv'){openSheet('exp',null);sheet.cat=INV_CAT;sheet.note='Altın';sheet.inv=null;drawSheet()}else openSheet(view==='inc'?'inc':'exp',null)},
   txinv(el){invInit(sheet);const k=el.dataset.v;if(sheet.inv.t!==k){sheet.inv={t:k,q:'',u:(INV_UNITS[k]||[])[0]||'',c:''}}drawSheet()},
+  pxrefresh(){loadPrices(true)},
+  pxauto(){const ex=S.settings.inv.find(v=>v.id===sheet.k);if(ex){ex.deleted=true;ex.updated=Date.now();touchSettings()}sheet=null;drawSheet();render(true);toast('Otomatik fiyat kullanılıyor')},
   invval(el){const k=el.dataset.k,v=invVal(k),r=k.includes('|')?invHoldings(invTx()).find(x=>x.key===k):null;sheet={kind:'invval',k,q:r?r.q:0,amount:v?String(v.v).replace('.',','):''};drawSheet();setTimeout(()=>{const a=$('#f-amt');a&&a.focus()},60)},
   invvalsave(){const k=sheet.k,raw=String(sheet.amount).trim(),a=raw?parseAmt(raw):0;if(raw&&!(a>0)){toast('Geçerli bir tutar gir.');return}
     const ex=S.settings.inv.find(v=>v.id===k),ts=Date.now();if(ex)Object.assign(ex,{v:a,updated:ts,deleted:!raw});else if(raw)S.settings.inv.push({id:k,v:a,updated:ts,deleted:false});
